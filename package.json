@@ -1,0 +1,33 @@
+{
+  "name": "vibeproof",
+  "version": "1.0.0",
+  "description": "Prove your vibecoded web app actually works before shipping it. An agent skill + browser smoke-test engine.",
+  "type": "module",
+  "bin": {
+    "vibeproof": "scripts/vibeproof.mjs"
+  },
+  "files": [
+    "SKILL.md",
+    "scripts/",
+    "examples/",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "vibe-coding",
+    "agent-skills",
+    "claude-code",
+    "codex",
+    "playwright",
+    "smoke-test",
+    "e2e",
+    "qa"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}
