@@ -1,9 +1,9 @@
 {
-  "startedAt": "2026-12-23T16:46:01.321Z",
-  "failStart": 7.74,
-  "passStart": 20.7,
-  "endHoldStart": 42.55,
-  "fadeStart": 45.96,
-  "duration": 47.27,
-  "recordingSeconds": 48.68
+  "startedAt": "2026-12-23T16:57:07.632Z",
+  "failStart": 8.48,
+  "passStart": 24.09,
+  "endHoldStart": 47.6,
+  "fadeStart": 51.01,
+  "duration": 52.32,
+  "recordingSeconds": 53.72
 }
