@@ -18,9 +18,8 @@ Do not use it to replace unit tests or to load-test. It is a smoke test that a r
 ## Requirements
 
 - Node.js 20+ (Playwright 1.66 requires Node 20+).
-- Playwright with Chromium available where the app lives:
-  `npm i -D vibeproof-cli && npx playwright install chromium`
-  (or `npx --yes vibeproof-cli --dir ./public` to run it without installing; if Playwright is installed elsewhere, set `NODE_PATH` to its `node_modules`.)
+- Run it with `npx --yes vibeproof-cli` (no install needed), or `npm i -D vibeproof-cli` in the project. Playwright's Chromium must be available; if it is missing run `npx playwright install chromium`.
+- Inside the vibeproof repo itself you can run `node scripts/vibeproof.mjs` instead of `npx --yes vibeproof-cli`; both take the same flags.
 
 ## Workflow
 
@@ -28,9 +27,9 @@ Do not use it to replace unit tests or to load-test. It is a smoke test that a r
 2. **Run the proof** from the project root:
 
    ```bash
-   node scripts/vibeproof.mjs --url http://localhost:3000 --max-pages 12 --clicks 15
+   npx --yes vibeproof-cli --url http://localhost:3000 --max-pages 12 --clicks 15
    # or for a plain static folder:
-   node scripts/vibeproof.mjs --dir ./public
+   npx --yes vibeproof-cli --dir ./public
    ```
 
    Useful flags: `--routes /,/pricing` (extra paths), `--baseline .vibeproof/report.json` (mark fixed / new / still present against the previous run), `--storage-state auth.json` (logged-in pages), `--fail-on warn` (strict gate), `--ci` (GitHub Actions annotations + job summary), `--out .vibeproof`, `--headed`, `--json`, `--no-html`, `--version`.

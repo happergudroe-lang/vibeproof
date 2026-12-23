@@ -9,6 +9,10 @@
 
 An agent skill + a zero-config browser smoke test. Your coding agent says "done" — vibeproof opens the running app in a real Chromium browser, clicks every control, reads the console, watches the network, measures the phone layout, and hands back a **PASS/FAIL receipt** your agent has to fix until it's green.
 
+[![Watch the vibeproof promo film](assets/promo-poster.png)](demo/vibeproof-promo.mp4)
+
+▶ **[Promo film · 46 s · MP4](demo/vibeproof-promo.mp4)** · [teaser GIF](demo/vibeproof-promo-teaser.gif) · [walkthrough GIF](demo/vibeproof-demo.gif)
+
 ![vibeproof demo — run on a broken demo app, read the HTML receipt, then run on a clean app](https://raw.githubusercontent.com/happergudroe-lang/vibeproof/main/demo/vibeproof-demo.gif)
 
 Full benchmark method and per-site results: [BENCHMARK.md](https://github.com/happergudroe-lang/vibeproof/blob/main/BENCHMARK.md) · [demo/vibeproof-demo.mp4](https://github.com/happergudroe-lang/vibeproof/blob/main/demo/vibeproof-demo.mp4)
@@ -92,17 +96,44 @@ npm i -D vibeproof-cli
 npx playwright install chromium
 ```
 
-**Give the skill to your agent.** Copy this folder (from the repo or `node_modules/vibeproof-cli`) into your agent's skills directory, for example:
+**Give the skill to your agent** — one command, no copying:
 
-- Claude Code: `.claude/skills/vibeproof/`
-- Codex: `~/.codex/skills/vibeproof/`
-- Anything else: keep it in the repo and say *"Read vibeproof/SKILL.md and follow it."*
+```bash
+npx vibeproof-cli skill install                 # installs into every supported tool detected on this machine
+npx vibeproof-cli skill install --target all     # ...or into all eight regardless of detection
+npx vibeproof-cli skill install --scope project --project-dir .   # write project-level skill files you can commit
+npx vibeproof-cli skill list                     # show supported tools, paths and what is installed
+```
 
 **Start your app** (e.g. on `http://localhost:3000`) and ask your agent:
 
 > Prove the app works before we ship.
 
 The agent runs the proof, fixes every blocker and error, re-runs until PASS, and reports what was broken.
+
+## Works with your agent
+
+vibeproof ships as an **Agent Skill** (`SKILL.md`, the open [Agent Skills](https://agentskills.io) standard). `vibeproof skill install` is pure Node code: it writes `SKILL.md` to the directory each tool actually reads. Paths below are taken from the vendors' own documentation (checked 2026-12-23); `~` is your home directory.
+
+| Tool | User-level skill path | Project-level path | Notes |
+|---|---|---|---|
+| **Claude Code** | `~/.claude/skills/vibeproof/SKILL.md` | `.claude/skills/vibeproof/SKILL.md` | Native; run `/reload-skills` after installing |
+| **OpenAI Codex CLI** | `~/.agents/skills/vibeproof/SKILL.md` | `.agents/skills/vibeproof/SKILL.md` | Official path is `.agents/skills` — **not** `.codex/skills`; pick it with `/skills` or `$vibeproof` |
+| **Cursor** | `~/.cursor/skills/vibeproof/SKILL.md` | `.cursor/skills/vibeproof/SKILL.md` | Also reads `.agents/skills` and `.claude/skills` |
+| **Windsurf** | `~/.codeium/windsurf/skills/vibeproof/SKILL.md` | `.windsurf/skills/vibeproof/SKILL.md` | `@vibeproof` or automatic; also reads `.agents/skills` |
+| **Cline** | `~/.cline/skills/vibeproof/SKILL.md` | `.cline/skills/vibeproof/SKILL.md` | Skills panel (v3.48+); switch on the Skills toggle if it is hidden |
+| **Gemini CLI** | `~/.gemini/skills/vibeproof/SKILL.md` | `.gemini/skills/vibeproof/SKILL.md` | Experimental: enable `experimental.skills` in settings, then `/skills reload` |
+| **GitHub Copilot** | `~/.copilot/skills/vibeproof/SKILL.md` | `.github/skills/vibeproof/SKILL.md` | Copilot CLI, app, VS Code agent mode and cloud agent; also reads `.claude/skills` and `.agents/skills` |
+| **OpenCode** | `~/.config/opencode/skills/vibeproof/SKILL.md` | `.opencode/skills/vibeproof/SKILL.md` | Also reads `.claude/skills` and `.agents/skills` |
+
+How the installer behaves:
+
+- `--target auto` (default) detects tools from their config directory or binary on `PATH` and installs only into those. If nothing is detected it writes the two paths that cover all eight: `~/.claude/skills` and `~/.agents/skills`.
+- `--target all` or `--target claude,codex,...` writes exactly the tools you name; `--scope project --project-dir .` writes the project-level paths so you can commit them with the repo.
+- Content comes from the bundled `SKILL.md` (exact version, works offline); if the package has no bundled file it downloads `SKILL.md` from GitHub. `--source <file|url>` overrides the source, `--dry-run` previews, `--json` prints a machine-readable result, and re-running reports `unchanged` / `updated`.
+- `vibeproof skill list` shows every tool, its two paths, detection status and whether the skill is already installed.
+
+Not an Agent Skills host? Keep `SKILL.md` in the repo and say *"Read SKILL.md and follow it"* — or use the CLI gate directly (`npx vibeproof-cli --url ...`).
 
 ### See it work on the bundled demo
 
@@ -172,6 +203,11 @@ node scripts/vibeproof.mjs --url http://localhost:3000
   --json                 print the machine-readable result to stdout
   --version, -v          print the version
   --help, -h             this text
+
+Agent Skill installer (no browser needed):
+  vibeproof skill install [--target all|auto|claude,codex,...] [--scope user|project]
+                          [--project-dir .] [--source <file|url>] [--dry-run] [--json]
+  vibeproof skill list [--json]
 ```
 
 Exit codes: `0` PASS · `1` FAIL · `2` couldn't run (bad args, missing Playwright, browser missing). That makes it usable as a pre-push or CI gate.
@@ -207,13 +243,14 @@ Exit codes: `0` PASS · `1` FAIL · `2` couldn't run (bad args, missing Playwrig
 
 ```
 SKILL.md                    # the agent skill: when to use it, workflow, fix loop, rules
-scripts/vibeproof.mjs       # the browser engine (one file, Playwright as the only dependency)
+scripts/vibeproof.mjs       # the browser engine + CLI (one file, Playwright as the only dependency)
+scripts/skills.mjs          # `vibeproof skill install/list` — installs SKILL.md into AI tools (pure Node)
 examples/broken-demo/       # two-page demo with planted bugs, for testing and learning
-tests/                      # 12 node:test tests + clean, warn-only, rejection, auth, effect, third-party fixtures
+tests/                      # 17 node:test tests + clean, warn-only, rejection, auth, effect, third-party fixtures
 bench/                      # real-world benchmark targets, runner and raw before/after results
 BENCHMARK.md                # method, per-site table, false-positive classification
-demo/                       # 19s demo GIF + MP4
-assets/report-preview.png   # what report.html looks like
+demo/                       # promo film (46 s MP4 + teaser GIF), walkthrough GIF/MP4, timeline JSON
+assets/                     # report preview, promo poster, social preview
 CHANGELOG.md
 LICENSE                     # MIT
 ```

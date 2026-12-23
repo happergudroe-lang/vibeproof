@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.0 — 2026-12-24
+
+### Added
+- **`vibeproof skill install` / `vibeproof skill list`** — a pure-Node Agent Skill installer. It writes `SKILL.md` into the directories the tools actually read (bundled copy, works offline; downloads from GitHub only if the bundle is missing) and supports `--target auto|all|claude,codex,...`, `--scope user|project`, `--project-dir`, `--source <file|url>`, `--dry-run` and `--json`. Auto mode detects tools by config directory or binary on `PATH`; if none is found it installs to `~/.claude/skills` and `~/.agents/skills`, which together cover every supported tool. Re-runs report `installed` / `updated` / `unchanged`.
+- **"Works with your agent" matrix** in the README: official skill paths for Claude Code, OpenAI Codex CLI, Cursor, Windsurf, Cline, Gemini CLI, GitHub Copilot and OpenCode, each with the vendor documentation link and caveats (Codex uses `.agents/skills`, not `.codex/skills`; Gemini CLI requires `experimental.skills`; Cline is v3.48+).
+- **Promo film** for the repo: `demo/vibeproof-promo.mp4` (46 s, 1440×810, H.264 + synthesized soundtrack, 4 MB), `demo/vibeproof-promo-teaser.gif` (12 s highlights), `assets/promo-poster.png` and `assets/social-preview.png` (1280×640). Generated entirely from code: timeline page → Chromium screen recording → ffmpeg + a Python-synthesized ambient track.
+- 5 new tests for the skill installer (17 total): supported tool paths, project-scope install to all 8 tools and idempotence, user-scope with `VIBEPROOF_HOME`, `--dry-run` / `--source` / bad target, auto-detection.
+
+### Fixed
+- README's old skill instructions pointed Codex at `~/.codex/skills/`; corrected to the documented `.agents/skills/` and replaced copy-paste instructions with the installer.
+- `SKILL.md` now runs the tool with `npx --yes vibeproof-cli` so it works when installed outside the vibeproof repo (the repo path still works via `node scripts/vibeproof.mjs`).
+
 ## 1.2.0 — 2026-12-23
 
 ### Added

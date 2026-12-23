@@ -286,3 +286,106 @@ test('--storage-state loads a signed-in session; without it the same page fails'
   assert.equal(authed.json.verdict, 'PASS');
   assert.equal(authed.json.issues.length, 0);
 });
+
+// ---------- skill installer (pure code: `vibeproof skill ...`) ----------
+
+test('skill list reports the eight supported AI tools with official skill paths', () => {
+  const r = run(['skill', 'list', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const data = JSON.parse(r.stdout);
+  const byId = Object.fromEntries(data.tools.map((t) => [t.id, t]));
+  assert.deepEqual(Object.keys(byId).sort(), ['claude', 'cline', 'codex', 'copilot', 'cursor', 'gemini', 'opencode', 'windsurf']);
+  assert.equal(byId.claude.user.path, '~/.claude/skills/vibeproof/SKILL.md');
+  assert.equal(byId.codex.user.path, '~/.agents/skills/vibeproof/SKILL.md', 'Codex official path is .agents/skills, not .codex/skills');
+  assert.equal(byId.codex.project.path, '.agents/skills/vibeproof/SKILL.md');
+  assert.equal(byId.cursor.user.path, '~/.cursor/skills/vibeproof/SKILL.md');
+  assert.equal(byId.windsurf.user.path, '~/.codeium/windsurf/skills/vibeproof/SKILL.md');
+  assert.equal(byId.windsurf.project.path, '.windsurf/skills/vibeproof/SKILL.md');
+  assert.equal(byId.cline.user.path, '~/.cline/skills/vibeproof/SKILL.md');
+  assert.equal(byId.gemini.user.path, '~/.gemini/skills/vibeproof/SKILL.md');
+  assert.equal(byId.copilot.user.path, '~/.copilot/skills/vibeproof/SKILL.md');
+  assert.equal(byId.copilot.project.path, '.github/skills/vibeproof/SKILL.md');
+  assert.equal(byId.opencode.user.path, '~/.config/opencode/skills/vibeproof/SKILL.md');
+  assert.equal(byId.opencode.project.path, '.opencode/skills/vibeproof/SKILL.md');
+  for (const t of data.tools) assert.ok(t.docs.startsWith('https://'), `${t.id} needs a docs link`);
+});
+
+test('skill install --target all writes SKILL.md into every tool directory and is idempotent', (t) => {
+  const project = tmpDir(t);
+  const first = run(['skill', 'install', '--scope', 'project', '--project-dir', project, '--target', 'all', '--json']);
+  assert.equal(first.status, 0, first.stderr);
+  const a = JSON.parse(first.stdout);
+  assert.equal(a.summary.installed, 8);
+  assert.equal(a.source.kind, 'bundled');
+  const skill = fs.readFileSync(path.join(ROOT, 'SKILL.md'), 'utf8');
+  const expected = [
+    '.claude/skills/vibeproof/SKILL.md',
+    '.agents/skills/vibeproof/SKILL.md',
+    '.cursor/skills/vibeproof/SKILL.md',
+    '.windsurf/skills/vibeproof/SKILL.md',
+    '.cline/skills/vibeproof/SKILL.md',
+    '.gemini/skills/vibeproof/SKILL.md',
+    '.github/skills/vibeproof/SKILL.md',
+    '.opencode/skills/vibeproof/SKILL.md',
+  ];
+  for (const rel of expected) {
+    const p = path.join(project, ...rel.split('/'));
+    assert.ok(fs.existsSync(p), `missing ${rel}`);
+    assert.equal(fs.readFileSync(p, 'utf8'), skill, `${rel} content mismatch`);
+  }
+  assert.deepEqual(a.results.map((r) => r.display).sort(), expected.slice().sort());
+
+  const second = run(['skill', 'install', '--scope', 'project', '--project-dir', project, '--target', 'all', '--json']);
+  assert.equal(second.status, 0, second.stderr);
+  const b = JSON.parse(second.stdout);
+  assert.deepEqual(b.summary, { installed: 0, updated: 0, unchanged: 8, dryRun: false });
+});
+
+test('skill install --scope user uses the home directory and --target picks tools', (t) => {
+  const home = tmpDir(t);
+  const r = run(['skill', 'install', '--scope', 'user', '--target', 'claude,codex', '--json'], { env: { VIBEPROOF_HOME: home, USERPROFILE: home, HOME: home } });
+  assert.equal(r.status, 0, r.stderr);
+  const a = JSON.parse(r.stdout);
+  assert.equal(a.summary.installed, 2);
+  assert.ok(fs.existsSync(path.join(home, '.claude', 'skills', 'vibeproof', 'SKILL.md')));
+  assert.ok(fs.existsSync(path.join(home, '.agents', 'skills', 'vibeproof', 'SKILL.md')));
+  assert.equal(fs.existsSync(path.join(home, '.cursor')), false, 'non-selected tool must not be touched');
+});
+
+test('skill install --dry-run writes nothing, --source replaces content, bad target exits 2', (t) => {
+  const project = tmpDir(t);
+  const dry = run(['skill', 'install', '--scope', 'project', '--project-dir', project, '--target', 'cursor', '--dry-run', '--json']);
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.equal(JSON.parse(dry.stdout).summary.dryRun, true);
+  assert.equal(fs.existsSync(path.join(project, '.cursor')), false);
+
+  // custom local source
+  const src = path.join(tmpDir(t), 'SKILL.md');
+  const custom = '---\nname: vibeproof\ndescription: Custom test skill\n---\n\n# vibeproof test\n';
+  fs.writeFileSync(src, custom);
+  const put = run(['skill', 'install', '--scope', 'project', '--project-dir', project, '--target', 'claude', '--source', src, '--json']);
+  assert.equal(put.status, 0, put.stderr);
+  const p = path.join(project, '.claude', 'skills', 'vibeproof', 'SKILL.md');
+  assert.equal(fs.readFileSync(p, 'utf8'), custom);
+  // second install with default bundled content reports "updated"
+  const update = run(['skill', 'install', '--scope', 'project', '--project-dir', project, '--target', 'claude', '--json']);
+  assert.equal(update.status, 0, update.stderr);
+  assert.equal(JSON.parse(update.stdout).summary.updated, 1);
+  assert.match(fs.readFileSync(p, 'utf8'), /^---\nname: vibeproof/);
+
+  const bad = run(['skill', 'install', '--target', 'nope']);
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /unknown target/);
+});
+
+test('skill install --target auto detects an installed tool from its config dir', (t) => {
+  const home = tmpDir(t);
+  fs.mkdirSync(path.join(home, '.cursor'), { recursive: true });
+  const r = run(['skill', 'install', '--scope', 'user', '--json'], { env: { VIBEPROOF_HOME: home, USERPROFILE: home, HOME: home } });
+  assert.equal(r.status, 0, r.stderr);
+  const a = JSON.parse(r.stdout);
+  assert.equal(a.targets.auto, true);
+  assert.ok(a.targets.resolved.includes('cursor'));
+  assert.ok(fs.existsSync(path.join(home, '.cursor', 'skills', 'vibeproof', 'SKILL.md')));
+  assert.equal(a.targets.fallback, false);
+});

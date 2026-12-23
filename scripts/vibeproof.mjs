@@ -64,6 +64,12 @@ function parseArgs(argv) {
 }
 function fail(msg) { console.error(`vibeproof: ${msg}`); process.exit(2); }
 
+// ---------- skill installer subcommand (no browser needed) ----------
+if (process.argv[2] === 'skill') {
+  const { runSkillCommand } = await import('./skills.mjs');
+  process.exit(await runSkillCommand(process.argv.slice(3)));
+}
+
 const args = parseArgs(process.argv.slice(2));
 if (args.version) { console.log(`vibeproof ${VERSION}`); process.exit(0); }
 if (args.help) {
@@ -84,6 +90,12 @@ if (args.help) {
   --json                 print the machine-readable result to stdout
   --version, -v          print the version
   -h, --help             this text
+
+Agent Skill (install without a browser):
+  vibeproof skill install [--target all|auto|claude,codex,...] [--scope user|project]
+                          [--project-dir .] [--source <file|url>] [--dry-run] [--json]
+  vibeproof skill list [--json]
+  Supported targets: ${'claude, codex, cursor, windsurf, cline, gemini, copilot, opencode'}
 
 Exit code 0 = PASS, 1 = FAIL, 2 = could not run.`);
   process.exit(0);
