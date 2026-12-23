@@ -1,5 +1,10 @@
 # vibeproof
 
+[![CI](https://github.com/happergudroe-lang/vibeproof/actions/workflows/ci.yml/badge.svg)](https://github.com/happergudroe-lang/vibeproof/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/vibeproof-cli?color=cb3837)](https://www.npmjs.com/package/vibeproof-cli)
+[![node](https://img.shields.io/node/v/vibeproof-cli)](https://www.npmjs.com/package/vibeproof-cli)
+[![license](https://img.shields.io/npm/l/vibeproof-cli)](https://github.com/happergudroe-lang/vibeproof/blob/main/LICENSE)
+
 **Prove your vibecoded web app actually works before you ship it.**
 
 An agent skill + a zero-config browser smoke test. Your coding agent says "done" — vibeproof opens the running app in a real Chromium browser, clicks every control, reads the console, watches the network, measures the phone layout, and hands back a **PASS/FAIL receipt** your agent has to fix until it's green.
