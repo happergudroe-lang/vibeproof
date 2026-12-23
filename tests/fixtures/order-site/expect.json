@@ -1,0 +1,16 @@
+{
+  "checks": [
+    {
+      "name": "checkout creates an order",
+      "path": "/",
+      "steps": [{ "click": "Place order" }],
+      "expect": {
+        "text": "Order confirmed",
+        "notText": "Order failed",
+        "request": [
+          { "method": "POST", "url": "/api/orders", "status": 201 }
+        ]
+      }
+    }
+  ]
+}

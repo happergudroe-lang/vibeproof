@@ -35,6 +35,7 @@ function parseArgs(argv) {
     url: '', dir: '', routes: [], maxPages: 12, clicks: 15, out: '.vibeproof',
     headed: false, json: false, help: false, version: false, html: true,
     baseline: '', storageState: '', ci: false, failOn: 'error',
+    cookies: [], headers: [], basicAuth: '', expectFile: '',
   };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
@@ -47,6 +48,10 @@ function parseArgs(argv) {
     else if (k === '--out') a.out = next();
     else if (k === '--baseline') a.baseline = next();
     else if (k === '--storage-state') a.storageState = next();
+    else if (k === '--cookie') a.cookies.push(next());
+    else if (k === '--header') a.headers.push(next());
+    else if (k === '--basic-auth') a.basicAuth = next();
+    else if (k === '--expect') a.expectFile = next();
     else if (k === '--fail-on') {
       const v = next();
       if (v !== 'error' && v !== 'warn') fail(`--fail-on expects "error" or "warn", got "${v}"`);
@@ -63,6 +68,12 @@ function parseArgs(argv) {
   return a;
 }
 function fail(msg) { console.error(`vibeproof: ${msg}`); process.exit(2); }
+
+// ---------- auth session helper subcommand ----------
+if (process.argv[2] === 'auth') {
+  const { runAuthCommand } = await import('./auth.mjs');
+  process.exit(await runAuthCommand(process.argv.slice(3)));
+}
 
 // ---------- skill installer subcommand (no browser needed) ----------
 if (process.argv[2] === 'skill') {
@@ -83,6 +94,10 @@ if (args.help) {
   --out <folder>         where the receipt and screenshots go (default .vibeproof)
   --baseline <json>      previous report.json — mark issues fixed / new / still failing
   --storage-state <file> Playwright storageState JSON (cookies + localStorage) for logged-in pages
+  --cookie "n=v"         cookie sent to the app origin (repeatable)
+  --header "Name: Value" extra HTTP header (repeatable), e.g. Authorization: Bearer …
+  --basic-auth user:pass HTTP Basic auth header
+  --expect <file.json>   business-logic checks: click/fill steps + expect text / url / request
   --fail-on <level>      "error" (default) fails on blocker + error; "warn" also fails on warnings
   --ci                   emit GitHub Actions annotations + job summary
   --no-html              skip the self-contained report.html
@@ -90,6 +105,10 @@ if (args.help) {
   --json                 print the machine-readable result to stdout
   --version, -v          print the version
   -h, --help             this text
+
+Logged-in pages (without a browser):
+  vibeproof auth --url <login page> [--out auth.json] [--wait <seconds>] [--headless]
+  vibeproof ... --storage-state auth.json   (or --cookie / --header / --basic-auth)
 
 Agent Skill (install without a browser):
   vibeproof skill install [--target all|auto|claude,codex,...] [--scope user|project]
@@ -113,6 +132,43 @@ if (args.baseline) {
 if (args.storageState) {
   const sp = path.resolve(process.cwd(), args.storageState);
   if (!fs.existsSync(sp)) fail(`storage state file not found: ${args.storageState}`);
+}
+
+// ---------- auth inputs & business checks (validated before the browser starts) ----------
+const extraHeaders = {};
+for (const hline of args.headers) {
+  const i = hline.indexOf(':');
+  if (i < 1) fail(`--header expects "Name: Value", got "${hline}"`);
+  extraHeaders[hline.slice(0, i).trim()] = hline.slice(i + 1).trim();
+}
+if (args.basicAuth) {
+  if (!args.basicAuth.includes(':')) fail('--basic-auth expects user:password');
+  extraHeaders.Authorization = 'Basic ' + Buffer.from(args.basicAuth, 'utf8').toString('base64');
+}
+const authCookies = args.cookies.map((c) => {
+  const i = c.indexOf('=');
+  if (i < 1) fail(`--cookie expects "name=value", got "${c}"`);
+  return { name: c.slice(0, i).trim(), value: c.slice(i + 1) };
+});
+let expectSpec = null;
+if (args.expectFile) {
+  const ep = path.resolve(process.cwd(), args.expectFile);
+  let raw;
+  try { raw = JSON.parse(await fsp.readFile(ep, 'utf8')); }
+  catch (e) { fail(`could not read --expect "${args.expectFile}": ${e.message.split('\n')[0]}`); }
+  const checks = Array.isArray(raw) ? raw : raw && Array.isArray(raw.checks) ? raw.checks : null;
+  if (!checks || !checks.length) fail(`--expect "${args.expectFile}" must be an array of checks or { "checks": [ ... ] }`);
+  checks.forEach((c, idx) => {
+    if (!c || typeof c !== 'object') fail(`--expect check #${idx + 1} must be an object`);
+    if (!c.expect || typeof c.expect !== 'object') fail(`--expect check #${idx + 1} ("${c.name || ''}") needs an "expect" object`);
+    if (c.steps !== undefined && !Array.isArray(c.steps)) fail(`--expect check #${idx + 1}: "steps" must be an array`);
+    if (c.expect.request !== undefined) {
+      for (const r of [].concat(c.expect.request).filter(Boolean)) {
+        if (typeof r !== 'object') fail(`--expect check #${idx + 1}: "expect.request" items must look like { "method": "POST", "url": "/api/orders", "status": 201 }`);
+      }
+    }
+  });
+  expectSpec = { file: args.expectFile, checks };
 }
 
 // ---------- playwright ----------
@@ -211,7 +267,9 @@ try {
 
 const ctxOptions = { viewport: { width: 1366, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] };
 if (args.storageState) ctxOptions.storageState = path.resolve(process.cwd(), args.storageState);
+if (Object.keys(extraHeaders).length) ctxOptions.extraHTTPHeaders = extraHeaders;
 const context = await browser.newContext(ctxOptions);
+if (authCookies.length) await context.addCookies(authCookies.map((c) => ({ ...c, url: base + '/' })));
 
 // Capture unhandled promise rejections (Playwright's pageerror does not
 // guarantee them across browsers) into a per-document array we can read back.
@@ -336,6 +394,22 @@ while (queue.length && pagesReport.length < args.maxPages) {
 
   if (!resp) { add('blocker', 'unreachable', p, `page did not load at ${base + p}`); continue; }
   pageRec.title = (resp.title || '').slice(0, 80);
+
+  // --- login / auth wall heuristic ---
+  const wall = await page.evaluate(() => {
+    const vis = el => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none'; };
+    const password = [...document.querySelectorAll('input[type="password"]')].some(vis);
+    const path = location.pathname.toLowerCase();
+    const looksLikeLogin = /(^|\/)(login|signin|sign-in|signup|register|auth|account)(\/|$)/.test(path);
+    return { password, looksLikeLogin, where: location.pathname + location.search };
+  }).catch(() => null);
+  if (wall && (wall.password || wall.looksLikeLogin)) {
+    pageRec.authWall = true;
+    const hasAuth = Boolean(args.storageState || authCookies.length || Object.keys(extraHeaders).length);
+    add('warn', 'auth-wall', p, `looks like a login/auth page (${wall.password ? 'visible password field' : 'login URL'} at ${wall.where})` +
+      (hasAuth ? ' even with the auth state supplied — it may not cover this origin' : '') +
+      `; login-protected areas are not tested by default. Capture a session with "vibeproof auth --url <login page> --out auth.json" and pass --storage-state auth.json, or use --cookie / --header / --basic-auth`);
+  }
 
   // --- uncaught rejections during load (read first so pageerror can be deduped against them) ---
   const seenRejections = new Set();
@@ -555,6 +629,119 @@ while (queue.length && pagesReport.length < args.maxPages) {
   }
 }
 
+// ---------- business-logic checks (--expect) ----------
+const checkResults = [];
+function expectStatusOk(want, got) {
+  if (want === undefined || want === null) return got >= 200 && got < 400;
+  if (typeof want === 'number') return got === want;
+  if (Array.isArray(want)) return want.some((w) => expectStatusOk(w, got));
+  const m = /^(\d)xx$/i.exec(String(want));
+  if (m) return String(got)[0] === m[1];
+  return String(got) === String(want);
+}
+function expectRequestMatch(list, exp) {
+  const e = typeof exp === 'string' ? { url: exp } : exp;
+  const wantUrl = e.url ? String(e.url).replace(origin, '') : '';
+  return list.some((r) => {
+    if (e.method && r.method.toUpperCase() !== String(e.method).toUpperCase()) return false;
+    if (wantUrl && !r.url.includes(wantUrl)) return false;
+    return expectStatusOk(e.status, r.status);
+  });
+}
+function describeExpectRequest(exp) {
+  const e = typeof exp === 'string' ? { url: exp } : exp;
+  return `${e.method ? String(e.method).toUpperCase() + ' ' : ''}${e.url || '*'} → ${e.status === undefined ? '2xx/3xx' : e.status}`;
+}
+if (expectSpec) {
+  const cp = await context.newPage();
+  cp.setDefaultTimeout(6000);
+  let recorded = [];
+  cp.on('response', (res) => {
+    const req = res.request();
+    recorded.push({ method: req.method(), url: res.url(), status: res.status() });
+  });
+  for (const chk of expectSpec.checks) {
+    const name = String(chk.name || `${normPath(chk.path || '/')} check`);
+    const chkPath = normPath(chk.path || '/');
+    const exp = chk.expect || {};
+    const failures = [];
+    recorded = [];
+    try {
+      await cp.goto(base + chkPath, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch((e) => failures.push(`navigation failed: ${String(e.message).split('\n')[0]}`));
+      await cp.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
+      await cp.waitForTimeout(250);
+      for (const step of chk.steps || []) {
+        if (step.goto) {
+          const target = new URL(step.goto, base).href;
+          await cp.goto(target, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch((e) => failures.push(`goto ${step.goto} failed: ${String(e.message).split('\n')[0]}`));
+          await cp.waitForLoadState('networkidle', { timeout: 2500 }).catch(() => {});
+        }
+        if (step.fill) {
+          const sel = step.fill.selector || step.fill;
+          const val = step.fill.value ?? '';
+          await cp.locator(sel).first().fill(String(val), { timeout: 4000 }).catch((e) => failures.push(`fill "${sel}" failed: ${String(e.message).split('\n')[0]}`));
+        }
+        if (step.click !== undefined) {
+          const label = String(step.click);
+          const exact = step.exact === true;
+          const targets = step.selector
+            ? [cp.locator(step.selector).first()]
+            : [
+                cp.getByRole('button', { name: label, exact }).first(),
+                cp.getByRole('link', { name: label, exact }).first(),
+                cp.getByText(label, { exact }).first(),
+              ];
+          let clicked = false; let lastErr = '';
+          for (const loc of targets) {
+            try { await loc.click({ timeout: 3500 }); clicked = true; break; }
+            catch (e) { lastErr = String(e.message).split('\n')[0]; }
+          }
+          if (!clicked) failures.push(`click "${label}" failed: ${lastErr}`);
+          await cp.waitForTimeout(step.waitMs ?? 300);
+        } else if (step.waitMs) {
+          await cp.waitForTimeout(step.waitMs);
+        }
+      }
+      const wantReqs = [].concat(exp.request || []).filter(Boolean);
+      if (wantReqs.length) {
+        for (let w = 0; w < 24; w++) {
+          if (wantReqs.every((r) => expectRequestMatch(recorded, r))) break;
+          await cp.waitForTimeout(120);
+        }
+      } else {
+        await cp.waitForTimeout(350);
+      }
+      const bodyText = await cp.locator('body').innerText().catch(() => '');
+      for (const t of [].concat(exp.text || []).filter(Boolean)) {
+        if (!bodyText.includes(String(t))) failures.push(`expected text not found: "${t}"`);
+      }
+      for (const t of [].concat(exp.notText || []).filter(Boolean)) {
+        if (bodyText.includes(String(t))) failures.push(`unexpected text present: "${t}"`);
+      }
+      if (exp.url) {
+        const want = String(exp.url);
+        const got = cp.url();
+        if (!got.includes(want) && !got.replace(origin, '').includes(want)) failures.push(`expected URL to include "${want}" (ended at ${got.replace(origin, '') || '/'})`);
+      }
+      for (const r of wantReqs) {
+        if (!expectRequestMatch(recorded, r)) {
+          const seen = recorded.slice(-6).map((o) => `${o.method} ${o.url.replace(origin, '') || '/'} → ${o.status}`).join(', ');
+          failures.push(`expected request ${describeExpectRequest(r)} was not observed (${seen ? `observed: ${seen}` : 'no requests recorded'})`);
+        }
+      }
+    } catch (e) {
+      failures.push(`check crashed: ${String(e.message).split('\n')[0]}`);
+    }
+    const passed = failures.length === 0;
+    checkResults.push({
+      name, path: chkPath, passed, failures,
+      requests: recorded.slice(-12).map((r) => ({ method: r.method, url: r.url.replace(origin, '') || '/', status: r.status })),
+    });
+    if (!passed) add('error', 'business-check-failed', chkPath, `${name}: ${failures.join('; ')}`);
+  }
+  await cp.close().catch(() => {});
+}
+
 // ---------- finalize ----------
 await context.close().catch(() => {});
 await browser.close().catch(() => {});
@@ -584,6 +771,15 @@ const summary = {
   totals,
   issues,
   pages: pagesReport,
+  ...(checkResults.length ? {
+    checks: {
+      file: expectSpec.file,
+      total: checkResults.length,
+      passed: checkResults.filter(c => c.passed).length,
+      failed: checkResults.filter(c => !c.passed).length,
+      results: checkResults,
+    },
+  } : {}),
   report: path.relative(process.cwd(), path.join(outDir, 'report.md')).replace(/\\/g, '/'),
 };
 
@@ -639,6 +835,20 @@ if (!issues.length) {
     for (const i of list) md.push(`- [ ] **${SEV_LABEL[i.severity]}** \`${i.code}\` — ${esc(i.detail)}`);
     md.push('');
   }
+}
+
+if (summary.checks) {
+  md.push('## Business checks', '');
+  md.push(`- Assertions from \`--expect ${esc(summary.checks.file)}\`: **${summary.checks.passed}/${summary.checks.total}** passed`, '');
+  for (const c of summary.checks.results) {
+    if (c.passed) {
+      md.push(`- [x] **${esc(c.name)}** — \`${esc(c.path)}\` — passed`);
+    } else {
+      md.push(`- [ ] **${esc(c.name)}** — \`${esc(c.path)}\` — **FAIL**`);
+      for (const f of c.failures) md.push(`  - ${esc(f)}`);
+    }
+  }
+  md.push('');
 }
 
 if (summary.baseline) {
@@ -699,6 +909,7 @@ if (args.ci) {
     ci.push(`## vibeproof — ${summary.verdict}`, '');
     ci.push(`**${totals.blocker}** blocker · **${totals.error}** error · **${totals.warn}** warning · ${pagesReport.length} page(s) · ${totalClicks}/${totalControls} controls clicked`, '');
     ci.push(`App: \`${base}\` · vibeproof ${VERSION}`, '');
+    if (summary.checks) ci.push(`Business checks: **${summary.checks.passed}/${summary.checks.total}** passed`, '');
     if (summary.baseline) ci.push(`Compared to baseline: **${summary.baseline.fixed}** fixed · **${summary.baseline.new}** new · **${summary.baseline.remaining}** still present`, '');
     if (issues.length) {
       ci.push('| Page | Severity | Code | Detail |', '|---|---|---|---|');
@@ -716,6 +927,7 @@ if (args.json) {
 } else {
   console.log(`vibeproof  ${base}  (v${VERSION})`);
   console.log(`${verdict}  ${totals.blocker} blockers · ${totals.error} errors · ${totals.warn} warnings · ${pagesReport.length} page(s) · ${totalClicks}/${totalControls} controls clicked`);
+  if (summary.checks) console.log(`checks  ${summary.checks.passed}/${summary.checks.total} business checks passed`);
   for (const i of issues) console.log(`  ${SEV_LABEL[i.severity].padEnd(7)} ${i.code.padEnd(20)} ${i.page}  ${i.detail}`);
   if (summary.baseline) {
     const bl = summary.baseline;
@@ -796,6 +1008,12 @@ function buildHtml({ summary, totals, pagesReport, issues, baseline, pageShots, 
       ${added ? `<h4>New since baseline</h4><ul class="issues">${added}</ul>` : ''}
     </section>`;
   })() : '';
+
+  const checksBlock = summary.checks ? `<section class="card">
+    <h2>Business checks</h2>
+    <p class="muted">Assertions from <code>--expect ${h(summary.checks.file)}</code> — outcomes, not just that a click reacted. ${summary.checks.passed}/${summary.checks.total} passed.</p>
+    <ul class="issues">${summary.checks.results.map(c => `<li class="issue"><span class="sev ${c.passed ? 'pass' : 'fail'}">${c.passed ? 'PASS' : 'FAIL'}</span><span class="detail"><b>${h(c.name)}</b> — <code>${h(c.path)}</code>${c.passed ? '' : '<br>' + c.failures.map(f => h(f)).join('<br>')}</span></li>`).join('')}</ul>
+  </section>` : '';
 
   const skipped = pagesReport.flatMap(r => (r.skippedControls || []).map(l => `${r.path} — ${l}`));
   const skippedBlock = skipped.length ? `<section class="card"><h2>Skipped controls</h2>
@@ -964,6 +1182,8 @@ ${pageRows}
   </section>
 
   ${baselineBlock}
+
+  ${checksBlock}
 
   <section class="card">
     <h2>Issues</h2>

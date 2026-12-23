@@ -389,3 +389,153 @@ test('skill install --target auto detects an installed tool from its config dir'
   assert.ok(fs.existsSync(path.join(home, '.cursor', 'skills', 'vibeproof', 'SKILL.md')));
   assert.equal(a.targets.fallback, false);
 });
+
+// ---------- auth helpers & business checks ----------
+
+test('auth command captures a session and --storage-state unlocks the member area', async (t) => {
+  const authSite = path.join(ROOT, 'tests', 'fixtures', 'auth-site');
+  const server = http.createServer((req, res) => {
+    if (req.url === '/login' || req.url === '/login/') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><html><head><title>Sign in</title></head><body><h1>Sign in</h1><form><input type="email" name="email" /><input type="password" name="password" /><button type="button">Sign in</button></form><script>localStorage.setItem("vp_user","Ada");</script></body></html>');
+      return;
+    }
+    if (req.url === '/' || req.url === '/index.html') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(fs.readFileSync(path.join(authSite, 'index.html')));
+      return;
+    }
+    if (req.url === '/app.js') {
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' });
+      res.end(fs.readFileSync(path.join(authSite, 'app.js')));
+      return;
+    }
+    res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not found');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const statePath = path.join(tmpDir(t), 'auth.json');
+
+  const auth = await runAsync(['auth', '--url', `${base}/login`, '--out', statePath, '--wait', '0.9', '--headless']);
+  assert.equal(auth.status, 0, auth.stderr + auth.stdout);
+  assert.match(auth.stdout, /saved .*auth\.json/);
+  const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  assert.ok(state.origins.some((o) => o.origin === base && o.localStorage.some((l) => l.name === 'vp_user' && l.value === 'Ada')), JSON.stringify(state));
+
+  const { r, json } = await runJsonAsync(['--url', base, '--out', tmpDir(t), '--storage-state', statePath, '--clicks', '0']);
+  assert.equal(r.status, 0, r.stderr + JSON.stringify(json, null, 2));
+  assert.equal(json.verdict, 'PASS');
+  assert.equal(codesOf(json).has('auth-wall'), false);
+});
+
+test('a visible password field on / is flagged as auth-wall with guidance', async (t) => {
+  const out = tmpDir(t);
+  const { r, json } = await runJsonAsync(['--dir', 'tests/fixtures/auth-wall-site', '--out', out, '--clicks', '0']);
+  assert.equal(r.status, 0, r.stderr + JSON.stringify(json, null, 2));
+  assert.equal(json.verdict, 'PASS');
+  const issue = json.issues.find((i) => i.code === 'auth-wall');
+  assert.ok(issue, `expected auth-wall, got: ${json.issues.map((i) => i.code).join(', ')}`);
+  assert.equal(issue.severity, 'warn');
+  assert.match(issue.detail, /vibeproof auth/);
+  assert.match(issue.detail, /--storage-state/);
+});
+
+test('--cookie reaches a cookie-gated page; without it the page shows undefined', async (t) => {
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end('<!doctype html><html><head><title>Members</title></head><body><h1>Members</h1><p id="s">Loading</p><script>document.getElementById("s").textContent = document.cookie.includes("vp_user=Ada") ? "Signed in as Ada" : String(undefined);</script></body></html>');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const anon = await runJsonAsync(['--url', url, '--out', tmpDir(t), '--clicks', '0']);
+  assert.equal(anon.r.status, 1, anon.r.stderr);
+  assert.ok(codesOf(anon.json).has('bad-text'), `codes: ${[...codesOf(anon.json)].join(', ')}`);
+  const authed = await runJsonAsync(['--url', url, '--out', tmpDir(t), '--clicks', '0', '--cookie', 'vp_user=Ada']);
+  assert.equal(authed.r.status, 0, authed.r.stderr + JSON.stringify(authed.json, null, 2));
+  assert.equal(authed.json.verdict, 'PASS');
+  assert.equal(authed.json.issues.length, 0);
+});
+
+test('--basic-auth sends HTTP Basic credentials; a 401 without them fails the run', async (t) => {
+  const want = 'Basic ' + Buffer.from('ada:secret').toString('base64');
+  const server = http.createServer((req, res) => {
+    if (req.headers.authorization !== want) {
+      res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'www-authenticate': 'Basic realm="vibeproof"' });
+      res.end('<!doctype html><html><head><title>401</title></head><body><h1>Login required</h1><p>Authentication is required to view this page.</p></body></html>');
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end('<!doctype html><html><head><title>Protected</title></head><body><h1>Protected area</h1><p>Signed in with HTTP Basic auth, all content loaded cleanly.</p></body></html>');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const denied = await runJsonAsync(['--url', url, '--out', tmpDir(t), '--clicks', '0']);
+  assert.equal(denied.r.status, 1, denied.r.stderr);
+  assert.ok(codesOf(denied.json).has('http-error'), `codes: ${[...codesOf(denied.json)].join(', ')}`);
+  const ok = await runJsonAsync(['--url', url, '--out', tmpDir(t), '--clicks', '0', '--basic-auth', 'ada:secret']);
+  assert.equal(ok.r.status, 0, ok.r.stderr + JSON.stringify(ok.json, null, 2));
+  assert.equal(ok.json.verdict, 'PASS');
+  assert.equal(ok.json.issues.length, 0);
+});
+
+test('--expect verifies business outcomes and catches a fake success', async (t) => {
+  const orderDir = path.join(ROOT, 'tests', 'fixtures', 'order-site');
+  function start(mode) {
+    return new Promise((resolve) => {
+      const srv = http.createServer((req, res) => {
+        if (req.method === 'POST' && req.url === '/api/orders') {
+          res.writeHead(201, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ id: 1042 }));
+          return;
+        }
+        if (req.url === '/') {
+          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+          res.end(fs.readFileSync(path.join(orderDir, mode === 'fake' ? 'fake.html' : 'real.html')));
+          return;
+        }
+        res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not found');
+      });
+      srv.listen(0, '127.0.0.1', () => resolve(srv));
+    });
+  }
+  const realSrv = await start('real'); t.after(() => realSrv.close());
+  const fakeSrv = await start('fake'); t.after(() => fakeSrv.close());
+  const expectPath = 'tests/fixtures/order-site/expect.json';
+
+  const outPass = tmpDir(t);
+  const pass = await runJsonAsync(['--url', `http://127.0.0.1:${realSrv.address().port}`, '--out', outPass, '--expect', expectPath]);
+  assert.equal(pass.r.status, 0, pass.r.stderr + JSON.stringify(pass.json, null, 2));
+  assert.equal(pass.json.verdict, 'PASS');
+  assert.equal(pass.json.checks.total, 1);
+  assert.equal(pass.json.checks.passed, 1);
+  assert.equal(pass.json.checks.results[0].passed, true);
+  assert.equal(pass.json.issues.length, 0);
+  const mdPass = fs.readFileSync(path.join(outPass, 'report.md'), 'utf8');
+  assert.match(mdPass, /## Business checks/);
+  assert.match(mdPass, /- \[x\] \*\*checkout creates an order\*\*/);
+  const htmlPass = fs.readFileSync(path.join(outPass, 'report.html'), 'utf8');
+  assert.match(htmlPass, /<h2>Business checks<\/h2>/);
+
+  const outFail = tmpDir(t);
+  const fail = await runJsonAsync(['--url', `http://127.0.0.1:${fakeSrv.address().port}`, '--out', outFail, '--expect', expectPath]);
+  assert.equal(fail.r.status, 1, fail.r.stderr + JSON.stringify(fail.json, null, 2));
+  assert.equal(fail.json.verdict, 'FAIL');
+  assert.equal(fail.json.checks.failed, 1);
+  const issue = fail.json.issues.find((i) => i.code === 'business-check-failed');
+  assert.ok(issue, `expected business-check-failed, got: ${fail.json.issues.map((i) => i.code).join(', ')}`);
+  assert.match(issue.detail, /expected request POST \/api\/orders → 201 was not observed/);
+  const mdFail = fs.readFileSync(path.join(outFail, 'report.md'), 'utf8');
+  assert.match(mdFail, /- \[ \] \*\*checkout creates an order\*\*.*FAIL/);
+
+  const bad = run(['--dir', 'tests/fixtures/clean-site', '--expect', 'nope-missing.json']);
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /could not read --expect/);
+  const badJson = path.join(tmpDir(t), 'bad-expect.json');
+  fs.writeFileSync(badJson, JSON.stringify({ checks: [{ name: 'no expect' }] }));
+  const bad2 = run(['--dir', 'tests/fixtures/clean-site', '--expect', badJson]);
+  assert.equal(bad2.status, 2);
+  assert.match(bad2.stderr, /needs an "expect" object/);
+});

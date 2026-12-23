@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 — 2026-12-24
+
+### Added
+- **`vibeproof auth --url <login page> [--out auth.json] [--wait <seconds>] [--headless]`** — opens a real browser at your login page, lets you sign in, and saves Playwright's storageState so `--storage-state auth.json` covers logged-in pages without wiring auth yourself.
+- **Quick auth flags**: `--cookie "name=value"` (repeatable, scoped to the app origin), `--header "Name: Value"` (repeatable), `--basic-auth user:pass`.
+- **Login-wall heuristic**: pages with a visible password field or a login-like path emit a `warn` `auth-wall` with the exact flag to use (`auth`, `--storage-state`, `--cookie`, `--header`, `--basic-auth`) instead of silently testing the login screen as if it were the app.
+- **Business-logic checks (`--expect checks.json`)**: declarative assertions that run after the smoke pass — per check a path, `steps` (`click`, `fill`, `goto`, `waitMs`) and `expect` (`text`, `notText`, `url`, `request` with method / URL substring / status number, list or "2xx"). A fake success (UI says "Order confirmed", no `POST /api/orders`) fails with `business-check-failed`, listing the requests actually observed. Results land in `report.json` (`checks`), `report.md` (§ Business checks), `report.html` (Business checks card) and CI output.
+- 5 new tests (22 total): auth capture + reuse end-to-end, login-wall warning, cookie-gated page, HTTP Basic auth, and `--expect` pass/fail/bad-input with real and fake-success fixtures.
+
+### Changed
+- README and SKILL.md limits rewritten to match reality: web-only scope, logged-in pages via auth helpers, business rules via `--expect`, and an explicit maturity note (young single-maintainer project — pin versions, report issues).
+- npm package now ships `scripts/auth.mjs`.
+
 ## 1.3.0 — 2026-12-24
 
 ### Added

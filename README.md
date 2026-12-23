@@ -170,12 +170,44 @@ node scripts/vibeproof.mjs --dir ./public --baseline .vibeproof/report.json
 
 The summary, `report.md` and `report.html` gain a *Compared to baseline* section (fixed / new / still present). Issue matching ignores the random local port, so two runs of the same app compare cleanly.
 
-**Test logged-in pages** — pass a Playwright storage state (cookies + localStorage):
+**Test logged-in pages** — vibeproof does not guess credentials. Capture a real session once, then reuse it:
 
 ```bash
-node scripts/vibeproof.mjs --url http://localhost:3000 --storage-state auth.json
-# create auth.json with Playwright's storageState({ path: 'auth.json' }) or `npx playwright codegen --save-storage=auth.json`
+npx vibeproof-cli auth --url http://localhost:3000/login --out auth.json   # sign in in the window, press Enter
+npx vibeproof-cli --url http://localhost:3000 --storage-state auth.json
 ```
+
+`vibeproof auth` opens a real browser at your login page, waits for you to sign in (or `--wait <seconds>` to save automatically), and writes Playwright's storageState (cookies + localStorage). Keep that file like a password and out of git. For token-based or scripted auth, pass instead:
+
+- `--cookie "session=…"` — repeatable, sent to the app origin
+- `--header "Authorization: Bearer …"` — repeatable extra HTTP header
+- `--basic-auth user:pass` — HTTP Basic auth
+
+If a page opens with a visible password field or on a `/login` path, the report adds a `warn` `auth-wall` telling you exactly which flag to use — logged-in areas are not tested by default.
+
+**Check business outcomes** — a click reacting is not the same as an order existing. `--expect checks.json` runs explicit assertions and fails the gate when one is false:
+
+```json
+{
+  "checks": [{
+    "name": "checkout creates an order",
+    "path": "/checkout",
+    "steps": [{ "click": "Place order" }],
+    "expect": {
+      "text": "Order confirmed",
+      "notText": "Order failed",
+      "url": "/thank-you",
+      "request": [{ "method": "POST", "url": "/api/orders", "status": 201 }]
+    }
+  }]
+}
+```
+
+```bash
+npx vibeproof-cli --url http://localhost:3000 --expect checks.json
+```
+
+Steps: `click` (button / link / text, or `selector`), `fill: { selector, value }`, `goto`, `waitMs`. Expect: `text` (all must appear), `notText`, `url` substring, `request` (`method`, URL substring, `status` — number, list, `"2xx"`, default 2xx–3xx). A missing or 500 `POST` is reported as `business-check-failed` with the requests actually observed, so a button that shows "Order confirmed" without creating anything fails. Results appear in `report.md`, `report.json` (`checks`), `report.html` and CI annotations.
 
 **Fail on warnings** for strict gates:
 
@@ -196,6 +228,11 @@ node scripts/vibeproof.mjs --url http://localhost:3000
   --out <folder>         receipt folder (default .vibeproof)
   --baseline <json>      previous report.json — mark issues fixed / new / still failing
   --storage-state <file> Playwright storageState JSON for logged-in pages
+  --storage-state <file> Playwright storageState JSON (cookies + localStorage) for logged-in pages
+  --cookie "n=v"         cookie sent to the app origin (repeatable)
+  --header "Name: Value" extra HTTP header (repeatable), e.g. Authorization: Bearer …
+  --basic-auth user:pass HTTP Basic auth header
+  --expect <file.json>   business-logic checks: click/fill steps + expect text / url / request
   --fail-on <level>      "error" (default) fails on blocker + error; "warn" also fails on warnings
   --ci                   emit GitHub Actions annotations + job summary
   --no-html              skip report.html
@@ -203,6 +240,10 @@ node scripts/vibeproof.mjs --url http://localhost:3000
   --json                 print the machine-readable result to stdout
   --version, -v          print the version
   --help, -h             this text
+
+Logged-in pages (without a browser):
+  vibeproof auth --url <login page> [--out auth.json] [--wait <seconds>] [--headless]
+  vibeproof ... --storage-state auth.json   (or --cookie / --header / --basic-auth)
 
 Agent Skill installer (no browser needed):
   vibeproof skill install [--target all|auto|claude,codex,...] [--scope user|project]
@@ -231,22 +272,25 @@ Exit codes: `0` PASS · `1` FAIL · `2` couldn't run (bad args, missing Playwrig
 
 ## Limits (read these)
 
-- It is a smoke test, not a replacement for unit or end-to-end tests. It proves the app is clickable and honest on load; it does not know your business rules.
-- Logged-in areas are only tested when you pass `--storage-state` (or the page is reachable without auth).
+- **Web apps only.** vibeproof drives a Chromium browser, so it covers websites and web apps served over HTTP(S). Native iOS/Android apps, desktop software, WeChat mini-programs and CLI tools are out of scope.
+- **Interaction smoke test, not a replacement for unit or E2E tests.** It proves pages load, controls react, and the console / network / layout are honest. Business rules cannot be inferred automatically: use `--expect checks.json` to assert the outcomes you care about (a `POST` that must return 201, confirmation text, URL), because a click can "succeed" in the UI while the order was never created.
+- **Logged-in areas are not tested by default.** Capture a session with `vibeproof auth --url … --out auth.json` and pass `--storage-state`, or supply `--cookie` / `--header` / `--basic-auth`. Login walls trigger an `auth-wall` warning, but heuristics can miss custom flows (SSO redirects, OTP forms, magic links).
 - Third-party failures are warnings by design: a page that depends on a blocked CDN can still crash its own scripts, which shows up as a blocker; `--fail-on warn` makes any warning fail the run.
 - A site whose JavaScript controls do not respond to automation at all will be reported as dead controls; that is an accurate observation of the test browser, not a guarantee about desktop Chrome.
 - Destructive/monetary controls are skipped by label; a mislabeled destructive button would still be clicked. Review the "skipped" count in the report.
-- A control that needs more than ~1.5s to show any effect can still be reported as a dead control. Slow async buttons are the one place to double-check by hand.
-- No external link checking, no visual-diffing, no accessibility audit beyond missing names.
+- A control that needs more than ~1.5s to show any effect can still be reported as a dead control (slow async buttons are the one place to double-check by hand).
+- No external link checking, no visual-diffing, no accessibility audit beyond missing names; `--expect` steps are declarative (click / fill / goto), not arbitrary scripts.
+- **Maturity:** this is a young, single-maintainer project with a small community (early stars). Pin a version in CI, review `CHANGELOG.md` before upgrading, and report false positives or gaps via issues — long-term maintenance is best-effort.
 
 ## Files
 
 ```
 SKILL.md                    # the agent skill: when to use it, workflow, fix loop, rules
-scripts/vibeproof.mjs       # the browser engine + CLI (one file, Playwright as the only dependency)
+scripts/vibeproof.mjs       # the browser engine + CLI (Playwright as the only dependency)
+scripts/auth.mjs            # `vibeproof auth` — capture a logged-in browser session (--storage-state)
 scripts/skills.mjs          # `vibeproof skill install/list` — installs SKILL.md into AI tools (pure Node)
 examples/broken-demo/       # two-page demo with planted bugs, for testing and learning
-tests/                      # 17 node:test tests + clean, warn-only, rejection, auth, effect, third-party fixtures
+tests/                      # 22 node:test tests + clean, warn, rejection, auth, order, effect, third-party fixtures
 bench/                      # real-world benchmark targets, runner and raw before/after results
 BENCHMARK.md                # method, per-site table, false-positive classification
 demo/                       # promo film (46 s MP4 + teaser GIF), walkthrough GIF/MP4, timeline JSON

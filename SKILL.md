@@ -32,7 +32,7 @@ Do not use it to replace unit tests or to load-test. It is a smoke test that a r
    npx --yes vibeproof-cli --dir ./public
    ```
 
-   Useful flags: `--routes /,/pricing` (extra paths), `--baseline .vibeproof/report.json` (mark fixed / new / still present against the previous run), `--storage-state auth.json` (logged-in pages), `--fail-on warn` (strict gate), `--ci` (GitHub Actions annotations + job summary), `--out .vibeproof`, `--headed`, `--json`, `--no-html`, `--version`.
+   Useful flags: `--routes /,/pricing` (extra paths), `--baseline .vibeproof/report.json` (mark fixed / new / still present against the previous run), `--storage-state auth.json` (logged-in pages — capture one with `npx --yes vibeproof-cli auth --url <login page> --out auth.json`), `--cookie "n=v"` / `--header "Name: Value"` / `--basic-auth user:pass` (quick auth), `--expect checks.json` (business-logic assertions: steps + expect text / url / request — see README), `--fail-on warn` (strict gate), `--ci` (GitHub Actions annotations + job summary), `--out .vibeproof`, `--headed`, `--json`, `--no-html`, `--version`.
 3. **Read `.vibeproof/report.md`** (or open `.vibeproof/report.html`, a single-file visual receipt with screenshots embedded). Exit code `0` = PASS; `1` = FAIL (there are blockers or errors, or warnings under `--fail-on warn`). Never claim the app works when the report says FAIL.
 4. **If FAIL: fix, don't explain.** For each `blocker` and `error` in the report:
    - find the cause in the source (the report includes the page, the selector or console text);
@@ -65,3 +65,5 @@ Controls whose label looks destructive or monetary (`delete`, `remove`, `logout`
 - Keep `.vibeproof/` out of git (it is ignored in this repo).
 - Screenshots are saved for desktop (1366px) and mobile (390px) for every page — look at them yourself when a layout issue is reported, and attach or mention the paths. `report.html` already embeds them.
 - `report.md` / `report.json` / `report.html` are overwritten on every run; pass `--out` to keep a separate copy, or copy `report.json` aside before fixing if you want a baseline to compare against.
+- vibeproof cannot infer business rules. When an outcome matters (an order must be created, a POST must return 2xx), write an `--expect` check instead of trusting a button that merely "reacted". It tests web apps only (Chromium); native apps and mini-programs are out of scope.
+- Logged-in areas need a session: `auth --out auth.json` then `--storage-state auth.json` (or `--cookie` / `--header` / `--basic-auth`). An `auth-wall` warning means the page looks like a login screen and the protected area was not tested.

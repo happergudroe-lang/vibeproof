@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Checkout</title>
+  <style>body { margin: 0; padding: 32px; font-family: system-ui, sans-serif; }</style>
+</head>
+<body>
+  <main>
+    <h1>Checkout</h1>
+    <p>One item · ¥ 128</p>
+    <button id="order" type="button">Place order</button>
+    <p id="result" role="status"></p>
+  </main>
+  <script>
+    document.getElementById('order').addEventListener('click', async function () {
+      var res = await fetch('/api/orders', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      document.getElementById('result').textContent = res.ok ? 'Order confirmed — order #1042' : 'Order failed';
+    });
+  </script>
+</body>
+</html>
