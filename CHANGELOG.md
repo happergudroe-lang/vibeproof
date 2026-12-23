@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0 — 2026-12-23
+
+### Added
+- Real-world benchmark: 14 live public sites before/after (v1.1.1 vs v1.2.0), harness in `bench/` (`targets.json`, `run-benchmark.mjs`, raw result JSON) and the report in `BENCHMARK.md`. Gate pass rate went from 4/14 to 10/14; tool false positives among blockers+errors went from 86 to 0.
+- Demo assets: 19-second `demo/vibeproof-demo.gif` (+ `.mp4`) showing a real broken-demo run, the HTML receipt, and a clean PASS run.
+- Regression tests for aborted requests, third-party assets, and scroll/clipboard/invalid-form effects; test suite is now 12 tests.
+
+### Changed
+- Cross-origin request failures, HTTP ≥ 400 responses and broken images are now **warnings** (`third-party-request-failed`, `third-party-http-error`, `third-party-image`) instead of blocking errors; same-origin failures still fail the gate.
+- Noisy unclickable-control warnings on real sites are unchanged, but warnings never block unless `--fail-on warn` is used.
+
+### Fixed
+- `net::ERR_ABORTED` request failures (navigation cancellations, Next.js/SPA prefetches) are ignored — this was 74 of the 86 benchmark false positives.
+- The browser context is granted `clipboard-read` / `clipboard-write`, so copy buttons work and no longer raise a false `NotAllowedError` console error.
+- Scroll position changes and clipboard writes now count as click effects; scroll-to and copy buttons are no longer reported as dead controls.
+- Submit buttons on forms that fail native validation are skipped and recorded as `(form invalid)` skipped controls instead of being reported dead.
+
 ## 1.1.1 — 2026-12-23
 
 ### Fixed

@@ -159,6 +159,7 @@ const escHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').repl
 const normDetail = s => String(s).replace(/https?:\/\/(?:127\.0\.0\.1|localhost):\d+/g, 'http://127.0.0.1:PORT');
 const issueKey = i => `${i.page}|${i.code}|${normDetail(i.detail)}`;
 const ghEscape = s => String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+const SHORT = (s, n = 160) => (s.length > n ? s.slice(0, n) + '…' : s);
 
 function slugOf(p) {
   const s = p.replace(/^\/+/, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -196,7 +197,7 @@ try {
   process.exit(2);
 }
 
-const ctxOptions = { viewport: { width: 1366, height: 900 } };
+const ctxOptions = { viewport: { width: 1366, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] };
 if (args.storageState) ctxOptions.storageState = path.resolve(process.cwd(), args.storageState);
 const context = await browser.newContext(ctxOptions);
 
@@ -204,6 +205,14 @@ const context = await browser.newContext(ctxOptions);
 // guarantee them across browsers) into a per-document array we can read back.
 await context.addInitScript(() => {
   window.__vpRejections = [];
+  window.__vpClip = 0;
+  try { window.addEventListener('copy', () => { window.__vpClip++; }); } catch { /* ignore */ }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      const orig = navigator.clipboard.writeText.bind(navigator.clipboard);
+      navigator.clipboard.writeText = (t) => orig(t).then((r) => { window.__vpClip++; return r; });
+    }
+  } catch { /* ignore */ }
   window.addEventListener('unhandledrejection', (e) => {
     try {
       const r = e.reason;
@@ -230,10 +239,15 @@ page.on('console', msg => {
   bucket.consoleErrors.push(loc && loc.url ? `${text} (${loc.url}:${loc.lineNumber ?? 0})` : text);
 });
 page.on('pageerror', err => bucket.pageErrors.push(`${err.name || 'Error'}: ${err.message}`));
+const IGNORE_FAILURES = [/net::ERR_ABORTED/i];
 page.on('requestfailed', req => {
   const u = req.url();
   if (u.startsWith('data:') || u.startsWith('blob:')) return;
-  bucket.failed.push(`${req.method()} ${u} — ${req.failure()?.errorText || 'failed'}`);
+  const err = req.failure()?.errorText || 'failed';
+  // Navigations and Next.js/SPA prefetches routinely cancel in-flight requests;
+  // ERR_ABORTED is not a broken resource.
+  if (IGNORE_FAILURES.some(r => r.test(err))) return;
+  bucket.failed.push({ method: req.method(), url: u, error: err });
 });
 page.on('response', res => {
   if (res.status() >= 400) bucket.bad.push({ url: res.url(), status: res.status() });
@@ -246,6 +260,7 @@ const pagesReport = [];
 function add(sev, code, pagePath, detail) { issues.push({ severity: sev, code, page: pagePath, detail }); }
 
 const origin = new URL(base).origin;
+const sameOriginUrl = (u) => { try { const abs = new URL(u, base); return abs.protocol !== 'data:' && abs.protocol !== 'blob:' && abs.origin === origin; } catch { return false; } };
 const queue = [];
 const seen = new Set();
 function enqueue(p) {
@@ -322,13 +337,18 @@ while (queue.length && pagesReport.length < args.maxPages) {
   }
   for (const e of bucket.consoleErrors.slice(before.consoleErrors)) add('error', 'console-error', p, e);
   for (const f of bucket.failed.slice(before.failed)) {
-    if (/favicon\.ico/i.test(f)) continue;
-    add('error', 'request-failed', p, f.length > 220 ? f.slice(0, 220) + '…' : f);
+    if (/favicon\.ico/i.test(f.url)) continue;
+    if (sameOriginUrl(f.url)) add('error', 'request-failed', p, SHORT(`${f.method} ${f.url} — ${f.error}`, 220));
+    else add('warn', 'third-party-request-failed', p, SHORT(`${f.method} ${f.url} — ${f.error}`, 220));
   }
   for (const b of bucket.bad.slice(before.bad)) {
     const rel = b.url.replace(origin, '') || b.url;
-    if (/favicon\.ico/i.test(b.url)) { add('warn', 'favicon-404', p, 'favicon.ico is missing'); continue; }
-    add('error', 'http-error', p, `HTTP ${b.status} for ${rel.length > 160 ? rel.slice(0, 160) + '…' : rel}`);
+    if (/favicon\.ico/i.test(b.url)) {
+      if (sameOriginUrl(b.url)) add('warn', 'favicon-404', p, 'favicon.ico is missing');
+      continue;
+    }
+    if (sameOriginUrl(b.url)) add('error', 'http-error', p, `HTTP ${b.status} for ${SHORT(rel)}`);
+    else add('warn', 'third-party-http-error', p, `HTTP ${b.status} for ${SHORT(b.url)}`);
   }
 
   // --- unhandled promise rejections during load ---
@@ -353,7 +373,7 @@ while (queue.length && pagesReport.length < args.maxPages) {
     };
 
     const text = (document.body?.innerText || '').replace(/\n{2,}/g, '\n');
-    const images = [...document.images].filter(i => i.currentSrc && i.complete && i.naturalWidth === 0).map(i => i.getAttribute('src') || i.currentSrc);
+    const images = [...document.images].filter(i => i.currentSrc && i.complete && i.naturalWidth === 0).map(i => i.currentSrc || i.src || i.getAttribute('src') || '');
 
     const controls = [...document.querySelectorAll('button,[role="button"],summary,input[type="submit"],input[type="button"]')].filter(vis);
     const unlabeled = controls.filter(el => !nameOf(el) && !el.querySelector('img[alt]:not([alt=""])') && !el.querySelector('svg title')).map(cssPath);
@@ -390,8 +410,12 @@ while (queue.length && pagesReport.length < args.maxPages) {
 
     if (text.trim().length < 20) add('warn', 'blank-page', p, 'page renders almost no text — it may be a blank screen or stuck behind a spinner');
 
-    for (const src of dom.images.slice(0, 6)) add('error', 'broken-image', p, `image failed to render: ${src}`);
-    if (dom.images.length > 6) add('error', 'broken-image', p, `…and ${dom.images.length - 6} more broken images`);
+    const localBroken = dom.images.filter(src => sameOriginUrl(src) || /^data:/i.test(src));
+    const foreignBroken = dom.images.filter(src => !sameOriginUrl(src) && !/^data:/i.test(src));
+    for (const src of localBroken.slice(0, 6)) add('error', 'broken-image', p, `image failed to render: ${SHORT(src)}`);
+    if (localBroken.length > 6) add('error', 'broken-image', p, `…and ${localBroken.length - 6} more broken images`);
+    for (const src of foreignBroken.slice(0, 6)) add('warn', 'third-party-image', p, `third-party image failed to render: ${SHORT(src)}`);
+    if (foreignBroken.length > 6) add('warn', 'third-party-image', p, `…and ${foreignBroken.length - 6} more third-party images failed`);
 
     if (dom.unlabeled.length) add('warn', 'unlabeled-control', p, `${dom.unlabeled.length} button(s) have no visible or accessible name: ${dom.unlabeled.slice(0, 4).join(', ')}`);
     if (dom.unlabeledLinks.length) add('warn', 'unlabeled-link', p, `${dom.unlabeledLinks.length} link(s) have no visible or accessible name: ${dom.unlabeledLinks.slice(0, 4).join(', ')}`);
@@ -449,16 +473,25 @@ while (queue.length && pagesReport.length < args.maxPages) {
       const list = [...document.querySelectorAll('button,[role="button"],summary,input[type="submit"],input[type="button"]')].filter(vis);
       const el = list[i];
       if (!el) return null;
+      // A submit button on a form that fails HTML validation does nothing visible
+      // when clicked with empty required fields — that is not a dead control.
+      if (el.form && (el.type === 'submit' || (el.tagName === 'BUTTON' && el.type !== 'button' && el.type !== 'reset')) && !el.form.checkValidity()) {
+        return { invalidForm: true };
+      }
       el.setAttribute('data-vibeproof-target', '1');
       window.__vpMut = 0;
       if (window.__vpObs) window.__vpObs.disconnect();
       window.__vpObs = new MutationObserver(m => { window.__vpMut += m.length; });
       window.__vpObs.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
-      return { href: el.getAttribute('href') || '' };
+      return { invalidForm: false, href: el.getAttribute('href') || '', scrollY: Math.round(window.scrollY), clip: window.__vpClip || 0 };
     }, idx).catch(() => null);
     if (!prepared) continue;
+    if (prepared.invalidForm) {
+      pageRec.skipped++; pageRec.skippedControls.push(`${c.label} (form invalid)`); totalSkipped++;
+      continue;
+    }
 
-    const snap = { errs: bucket.pageErrors.length, cons: bucket.consoleErrors.length, fails: bucket.failed.length, bad: bucket.bad.length, req: reqCount };
+    const snap = { errs: bucket.pageErrors.length, cons: bucket.consoleErrors.length, fails: bucket.failed.length, bad: bucket.bad.length, req: reqCount, scrollY: prepared.scrollY || 0, clip: prepared.clip || 0 };
     dialogMsg = null;
     let clickError = null;
     try {
@@ -473,9 +506,9 @@ while (queue.length && pagesReport.length < args.maxPages) {
       continue;
     }
 
-    const readState = () => page.evaluate(() => ({ mut: window.__vpMut || 0, url: location.href })).catch(() => ({ mut: 0, url: '' }));
+    const readState = () => page.evaluate(() => ({ mut: window.__vpMut || 0, url: location.href, scrollY: Math.round(window.scrollY), clip: window.__vpClip || 0 })).catch(() => ({ mut: 0, url: '', scrollY: 0, clip: 0 }));
     let st = await readState();
-    const effectNow = () => st.mut > 0 || st.url !== targetUrl || dialogMsg !== null || reqCount > snap.req || bucket.pageErrors.length > snap.errs || bucket.consoleErrors.length > snap.cons;
+    const effectNow = () => st.mut > 0 || st.url !== targetUrl || st.scrollY !== snap.scrollY || st.clip > snap.clip || dialogMsg !== null || reqCount > snap.req || bucket.pageErrors.length > snap.errs || bucket.consoleErrors.length > snap.cons;
     // Adaptive settle: bounce out as soon as there is an effect, otherwise wait up to 1.5s
     // so slow async controls are not falsely reported as dead.
     let waited = 0;

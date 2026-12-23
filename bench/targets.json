@@ -1,0 +1,16 @@
+[
+  { "name": "example-com", "url": "https://example.com/", "maxPages": 1, "clicks": 0, "kind": "control" },
+  { "name": "sb-creative", "url": "https://startbootstrap.github.io/startbootstrap-creative/", "maxPages": 2, "clicks": 6, "kind": "landing-template" },
+  { "name": "sb-agency", "url": "https://startbootstrap.github.io/startbootstrap-agency/", "maxPages": 2, "clicks": 6, "kind": "landing-template" },
+  { "name": "sb-landing-page", "url": "https://startbootstrap.github.io/startbootstrap-landing-page/", "maxPages": 2, "clicks": 6, "kind": "landing-template" },
+  { "name": "sb-business-frontpage", "url": "https://startbootstrap.github.io/startbootstrap-business-frontpage/", "maxPages": 2, "clicks": 6, "kind": "landing-template" },
+  { "name": "sb-one-page-wonder", "url": "https://startbootstrap.github.io/startbootstrap-one-page-wonder/", "maxPages": 2, "clicks": 6, "kind": "landing-template" },
+  { "name": "sb-resume", "url": "https://startbootstrap.github.io/startbootstrap-resume/", "maxPages": 2, "clicks": 6, "kind": "landing-template" },
+  { "name": "tt-landing-page", "url": "https://tailwindtoolbox.github.io/Landing-Page/", "maxPages": 2, "clicks": 6, "kind": "landing-template" },
+  { "name": "tt-app-landing", "url": "https://tailwindtoolbox.github.io/App-Landing-Page/", "maxPages": 2, "clicks": 6, "kind": "landing-template" },
+  { "name": "getbootstrap", "url": "https://getbootstrap.com/", "maxPages": 2, "clicks": 6, "kind": "docs-site" },
+  { "name": "tailwindcss", "url": "https://tailwindcss.com/", "maxPages": 2, "clicks": 6, "kind": "docs-site" },
+  { "name": "vite", "url": "https://vite.dev/", "maxPages": 2, "clicks": 6, "kind": "docs-site" },
+  { "name": "vuejs", "url": "https://vuejs.org/", "maxPages": 2, "clicks": 6, "kind": "docs-site" },
+  { "name": "react-dev", "url": "https://react.dev/", "maxPages": 2, "clicks": 6, "kind": "docs-site" }
+]

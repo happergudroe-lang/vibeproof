@@ -4,6 +4,10 @@
 
 An agent skill + a zero-config browser smoke test. Your coding agent says "done" — vibeproof opens the running app in a real Chromium browser, clicks every control, reads the console, watches the network, measures the phone layout, and hands back a **PASS/FAIL receipt** your agent has to fix until it's green.
 
+![vibeproof demo — run on a broken demo app, read the HTML receipt, then run on a clean app](https://raw.githubusercontent.com/happergudroe-lang/vibeproof/main/demo/vibeproof-demo.gif)
+
+Full benchmark method and per-site results: [BENCHMARK.md](https://github.com/happergudroe-lang/vibeproof/blob/main/BENCHMARK.md) · [demo/vibeproof-demo.mp4](https://github.com/happergudroe-lang/vibeproof/blob/main/demo/vibeproof-demo.mp4)
+
 ![vibeproof HTML receipt — FAIL with 1 blocker, 9 errors and 3 warnings](assets/report-preview.png)
 
 ```
@@ -46,8 +50,24 @@ vibeproof is that someone, for your agent.
 | warn | Links that go nowhere: `href="#"`, empty or `javascript:` (`empty-link`) |
 | warn | Duplicate `id` attributes (`duplicate-id`) |
 | warn | Desktop horizontal overflow, blank-looking pages, missing favicon |
+| warn | Third-party requests, HTTP ≥ 400 responses or images that fail off-origin (`third-party-request-failed`, `third-party-http-error`, `third-party-image`); same-origin failures stay blocking errors |
 
 Controls whose label looks destructive or monetary (`delete`, `remove`, `logout`, `buy`, `pay`, `checkout`, `purchase`, `submit`, …) are **never clicked** — they're counted as skipped in the report. External links aren't fetched. Everything runs on your machine; there is no telemetry and screenshots stay in `.vibeproof/`.
+
+Two kinds of noise are filtered on purpose: in-flight requests cancelled by navigation or an SPA prefetch (`net::ERR_ABORTED`) are ignored, and scroll-to / copy buttons count as working (scroll position and clipboard writes are tracked as effects, and the test browser is granted clipboard permission). Submit buttons on forms that fail native validation are skipped instead of called dead.
+
+## Benchmark on real sites
+
+v1.2.0 was run against **14 live public sites** (Bootstrap/Tailwind landing templates + production docs sites + a clean control) before and after a round of false-positive fixes:
+
+| Metric | v1.1.1 | v1.2.0 |
+|---|---:|---:|
+| Targets passing the gate | 4 / 14 | **10 / 14** |
+| Blocker findings | 3 | 2 (both environment: blocked CDN) |
+| Error findings | 89 | 4 |
+| Tool false positives among blocker + error | **86** | **0** |
+
+The 86 false positives were aborted/prefetched requests (74), third-party failures counted as errors (10), a clipboard-permission error in headless (1) and a third-party image counted as broken (1) — all fixed or reclassified as warnings. What remains is one real dead button in a template, 2 CDN-blocked crashes, and 3 controls on tailwindcss.com that truly do not respond to clicks in this browser. Full method, per-site table and classification: [BENCHMARK.md](https://github.com/happergudroe-lang/vibeproof/blob/main/BENCHMARK.md). Reproduce with `node bench/run-benchmark.mjs`.
 
 ## Quick start
 
@@ -172,6 +192,8 @@ Exit codes: `0` PASS · `1` FAIL · `2` couldn't run (bad args, missing Playwrig
 
 - It is a smoke test, not a replacement for unit or end-to-end tests. It proves the app is clickable and honest on load; it does not know your business rules.
 - Logged-in areas are only tested when you pass `--storage-state` (or the page is reachable without auth).
+- Third-party failures are warnings by design: a page that depends on a blocked CDN can still crash its own scripts, which shows up as a blocker; `--fail-on warn` makes any warning fail the run.
+- A site whose JavaScript controls do not respond to automation at all will be reported as dead controls; that is an accurate observation of the test browser, not a guarantee about desktop Chrome.
 - Destructive/monetary controls are skipped by label; a mislabeled destructive button would still be clicked. Review the "skipped" count in the report.
 - A control that needs more than ~1.5s to show any effect can still be reported as a dead control. Slow async buttons are the one place to double-check by hand.
 - No external link checking, no visual-diffing, no accessibility audit beyond missing names.
@@ -182,7 +204,10 @@ Exit codes: `0` PASS · `1` FAIL · `2` couldn't run (bad args, missing Playwrig
 SKILL.md                    # the agent skill: when to use it, workflow, fix loop, rules
 scripts/vibeproof.mjs       # the browser engine (one file, Playwright as the only dependency)
 examples/broken-demo/       # two-page demo with planted bugs, for testing and learning
-tests/                      # node:test suite + clean, warn-only, rejection and auth fixtures
+tests/                      # 12 node:test tests + clean, warn-only, rejection, auth, effect, third-party fixtures
+bench/                      # real-world benchmark targets, runner and raw before/after results
+BENCHMARK.md                # method, per-site table, false-positive classification
+demo/                       # 19s demo GIF + MP4
 assets/report-preview.png   # what report.html looks like
 CHANGELOG.md
 LICENSE                     # MIT

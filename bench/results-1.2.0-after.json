@@ -1,0 +1,492 @@
+{
+  "tool": "vibeproof",
+  "version": "1.2.0",
+  "ranAt": "2026-12-23T14:06:15.641Z",
+  "results": [
+    {
+      "name": "example-com",
+      "url": "https://example.com/",
+      "kind": "control",
+      "verdict": "PASS",
+      "exit": 0,
+      "pages": 1,
+      "controlsFound": 0,
+      "controlsClicked": 0,
+      "totals": {
+        "blocker": 0,
+        "error": 0,
+        "warn": 0
+      },
+      "durationMs": 4640,
+      "issues": []
+    },
+    {
+      "name": "sb-creative",
+      "url": "https://startbootstrap.github.io/startbootstrap-creative/",
+      "kind": "landing-template",
+      "verdict": "FAIL",
+      "exit": 1,
+      "pages": 1,
+      "controlsFound": 1,
+      "controlsClicked": 1,
+      "totals": {
+        "blocker": 1,
+        "error": 0,
+        "warn": 3
+      },
+      "durationMs": 15920,
+      "issues": [
+        {
+          "severity": "blocker",
+          "code": "pageerror",
+          "page": "/",
+          "detail": "ReferenceError: bootstrap is not defined"
+        },
+        {
+          "severity": "warn",
+          "code": "third-party-request-failed",
+          "page": "/",
+          "detail": "GET https://cdn.jsdelivr.net/npm/bootstrap-icons@1.5.0/font/bootstrap-icons.css — net::ERR_CONNECTION_RESET"
+        },
+        {
+          "severity": "warn",
+          "code": "third-party-request-failed",
+          "page": "/",
+          "detail": "GET https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js — net::ERR_CONNECTION_RESET"
+        },
+        {
+          "severity": "warn",
+          "code": "unclickable",
+          "page": "/",
+          "detail": "control button \"SUBMIT\" could not be clicked (covered or disabled): page.click: Timeout 1500ms exceeded."
+        }
+      ]
+    },
+    {
+      "name": "sb-agency",
+      "url": "https://startbootstrap.github.io/startbootstrap-agency/",
+      "kind": "landing-template",
+      "verdict": "PASS",
+      "exit": 0,
+      "pages": 1,
+      "controlsFound": 1,
+      "controlsClicked": 0,
+      "totals": {
+        "blocker": 0,
+        "error": 0,
+        "warn": 2
+      },
+      "durationMs": 32295,
+      "issues": [
+        {
+          "severity": "warn",
+          "code": "third-party-request-failed",
+          "page": "/",
+          "detail": "GET https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js — net::ERR_CONNECTION_RESET"
+        },
+        {
+          "severity": "warn",
+          "code": "blank-page",
+          "page": "/",
+          "detail": "page renders almost no text — it may be a blank screen or stuck behind a spinner"
+        }
+      ]
+    },
+    {
+      "name": "sb-landing-page",
+      "url": "https://startbootstrap.github.io/startbootstrap-landing-page/",
+      "kind": "landing-template",
+      "verdict": "PASS",
+      "exit": 0,
+      "pages": 1,
+      "controlsFound": 2,
+      "controlsClicked": 2,
+      "totals": {
+        "blocker": 0,
+        "error": 0,
+        "warn": 5
+      },
+      "durationMs": 28514,
+      "issues": [
+        {
+          "severity": "warn",
+          "code": "third-party-request-failed",
+          "page": "/",
+          "detail": "GET https://cdn.jsdelivr.net/npm/bootstrap-icons@1.5.0/font/bootstrap-icons.css — net::ERR_CONNECTION_RESET"
+        },
+        {
+          "severity": "warn",
+          "code": "third-party-request-failed",
+          "page": "/",
+          "detail": "GET https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js — net::ERR_CONNECTION_RESET"
+        },
+        {
+          "severity": "warn",
+          "code": "duplicate-id",
+          "page": "/",
+          "detail": "duplicate id attribute(s): #submitButton ×2, #submitSuccessMessage ×2, #submitErrorMessage ×2"
+        },
+        {
+          "severity": "warn",
+          "code": "unclickable",
+          "page": "/",
+          "detail": "control button \"Submit\" could not be clicked (covered or disabled): page.click: Timeout 1500ms exceeded."
+        },
+        {
+          "severity": "warn",
+          "code": "unclickable",
+          "page": "/",
+          "detail": "control button \"Submit\" could not be clicked (covered or disabled): page.click: Timeout 1500ms exceeded."
+        }
+      ]
+    },
+    {
+      "name": "sb-business-frontpage",
+      "url": "https://startbootstrap.github.io/startbootstrap-business-frontpage/",
+      "kind": "landing-template",
+      "verdict": "PASS",
+      "exit": 0,
+      "pages": 1,
+      "controlsFound": 1,
+      "controlsClicked": 1,
+      "totals": {
+        "blocker": 0,
+        "error": 0,
+        "warn": 2
+      },
+      "durationMs": 10203,
+      "issues": [
+        {
+          "severity": "warn",
+          "code": "third-party-request-failed",
+          "page": "/",
+          "detail": "GET https://cdn.jsdelivr.net/npm/bootstrap-icons@1.4.1/font/bootstrap-icons.css — net::ERR_CONNECTION_RESET"
+        },
+        {
+          "severity": "warn",
+          "code": "unclickable",
+          "page": "/",
+          "detail": "control button \"Submit\" could not be clicked (covered or disabled): page.click: Timeout 1500ms exceeded."
+        }
+      ]
+    },
+    {
+      "name": "sb-one-page-wonder",
+      "url": "https://startbootstrap.github.io/startbootstrap-one-page-wonder/",
+      "kind": "landing-template",
+      "verdict": "PASS",
+      "exit": 0,
+      "pages": 1,
+      "controlsFound": 0,
+      "controlsClicked": 0,
+      "totals": {
+        "blocker": 0,
+        "error": 0,
+        "warn": 2
+      },
+      "durationMs": 19821,
+      "issues": [
+        {
+          "severity": "warn",
+          "code": "third-party-request-failed",
+          "page": "/",
+          "detail": "GET https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js — net::ERR_CONNECTION_RESET"
+        },
+        {
+          "severity": "warn",
+          "code": "placeholder-text",
+          "page": "/",
+          "detail": "placeholder copy is visible to users: lorem ipsum"
+        }
+      ]
+    },
+    {
+      "name": "sb-resume",
+      "url": "https://startbootstrap.github.io/startbootstrap-resume/",
+      "kind": "landing-template",
+      "verdict": "FAIL",
+      "exit": 1,
+      "pages": 1,
+      "controlsFound": 0,
+      "controlsClicked": 0,
+      "totals": {
+        "blocker": 1,
+        "error": 0,
+        "warn": 2
+      },
+      "durationMs": 15353,
+      "issues": [
+        {
+          "severity": "blocker",
+          "code": "pageerror",
+          "page": "/",
+          "detail": "ReferenceError: bootstrap is not defined"
+        },
+        {
+          "severity": "warn",
+          "code": "third-party-request-failed",
+          "page": "/",
+          "detail": "GET https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js — net::ERR_CONNECTION_RESET"
+        },
+        {
+          "severity": "warn",
+          "code": "unlabeled-link",
+          "page": "/",
+          "detail": "4 link(s) have no visible or accessible name: a.social-icon, a.social-icon, a.social-icon, a.social-icon"
+        }
+      ]
+    },
+    {
+      "name": "tt-landing-page",
+      "url": "https://tailwindtoolbox.github.io/Landing-Page/",
+      "kind": "landing-template",
+      "verdict": "FAIL",
+      "exit": 1,
+      "pages": 1,
+      "controlsFound": 9,
+      "controlsClicked": 6,
+      "totals": {
+        "blocker": 0,
+        "error": 1,
+        "warn": 2
+      },
+      "durationMs": 10320,
+      "issues": [
+        {
+          "severity": "warn",
+          "code": "placeholder-text",
+          "page": "/",
+          "detail": "placeholder copy is visible to users: lorem ipsum"
+        },
+        {
+          "severity": "warn",
+          "code": "empty-link",
+          "page": "/",
+          "detail": "19 link(s) go nowhere (href=\"#\"/javascript:): LANDING, Active, link, link"
+        },
+        {
+          "severity": "error",
+          "code": "dead-control",
+          "page": "/",
+          "detail": "button \"Action\" did nothing when clicked (no navigation, DOM change, dialog, request or error after ~1.5s)"
+        }
+      ]
+    },
+    {
+      "name": "tt-app-landing",
+      "url": "https://tailwindtoolbox.github.io/App-Landing-Page/",
+      "kind": "landing-template",
+      "verdict": "PASS",
+      "exit": 0,
+      "pages": 1,
+      "controlsFound": 0,
+      "controlsClicked": 0,
+      "totals": {
+        "blocker": 0,
+        "error": 0,
+        "warn": 3
+      },
+      "durationMs": 7261,
+      "issues": [
+        {
+          "severity": "warn",
+          "code": "unlabeled-link",
+          "page": "/",
+          "detail": "2 link(s) have no visible or accessible name: a.inline-block.text-blue-300, a.inline-block.text-blue-300"
+        },
+        {
+          "severity": "warn",
+          "code": "empty-link",
+          "page": "/",
+          "detail": "2 link(s) go nowhere (href=\"#\"/javascript:): APP, © App 2019"
+        },
+        {
+          "severity": "warn",
+          "code": "overflow-desktop",
+          "page": "/",
+          "detail": "page is 1485px wide on a 1366px viewport; widest: img.h-12.pr-4 (right:1485px), img.h-12.bounce-top-icons (right:1485px)"
+        }
+      ]
+    },
+    {
+      "name": "getbootstrap",
+      "url": "https://getbootstrap.com/",
+      "kind": "docs-site",
+      "verdict": "FAIL",
+      "exit": 1,
+      "pages": 1,
+      "controlsFound": 0,
+      "controlsClicked": 0,
+      "totals": {
+        "blocker": 1,
+        "error": 0,
+        "warn": 0
+      },
+      "durationMs": 42683,
+      "issues": [
+        {
+          "severity": "blocker",
+          "code": "unreachable",
+          "page": "/",
+          "detail": "page did not load at https://getbootstrap.com/"
+        }
+      ]
+    },
+    {
+      "name": "tailwindcss",
+      "url": "https://tailwindcss.com/",
+      "kind": "docs-site",
+      "verdict": "FAIL",
+      "exit": 1,
+      "pages": 2,
+      "controlsFound": 17,
+      "controlsClicked": 12,
+      "totals": {
+        "blocker": 0,
+        "error": 3,
+        "warn": 1
+      },
+      "durationMs": 46305,
+      "issues": [
+        {
+          "severity": "warn",
+          "code": "unlabeled-link",
+          "page": "/",
+          "detail": "33 link(s) have no visible or accessible name: a.grid.place-content-center, a.grid.place-content-center, a.grid.place-content-center, a.grid.place-content-center"
+        },
+        {
+          "severity": "error",
+          "code": "dead-control",
+          "page": "/",
+          "detail": "button \"Select version of library\" did nothing when clicked (no navigation, DOM change, dialog, request or error after ~1.5s)"
+        },
+        {
+          "severity": "error",
+          "code": "dead-control",
+          "page": "/",
+          "detail": "button \"Ctrl K\" did nothing when clicked (no navigation, DOM change, dialog, request or error after ~1.5s)"
+        },
+        {
+          "severity": "error",
+          "code": "dead-control",
+          "page": "/",
+          "detail": "button \"Quick search Ctrl K\" did nothing when clicked (no navigation, DOM change, dialog, request or error after ~1.5s)"
+        }
+      ]
+    },
+    {
+      "name": "vite",
+      "url": "https://vite.dev/",
+      "kind": "docs-site",
+      "verdict": "PASS",
+      "exit": 0,
+      "pages": 2,
+      "controlsFound": 15,
+      "controlsClicked": 9,
+      "totals": {
+        "blocker": 0,
+        "error": 0,
+        "warn": 6
+      },
+      "durationMs": 88972,
+      "issues": [
+        {
+          "severity": "warn",
+          "code": "third-party-request-failed",
+          "page": "/",
+          "detail": "GET https://images.opencollective.com/bairesdev/48bb773/logo/460.png — net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+        },
+        {
+          "severity": "warn",
+          "code": "third-party-image",
+          "page": "/",
+          "detail": "third-party image failed to render: https://images.opencollective.com/bairesdev/48bb773/logo/460.png"
+        },
+        {
+          "severity": "warn",
+          "code": "third-party-request-failed",
+          "page": "/guide",
+          "detail": "GET https://images.opencollective.com/bairesdev/48bb773/logo/460.png — net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+        },
+        {
+          "severity": "warn",
+          "code": "third-party-request-failed",
+          "page": "/guide",
+          "detail": "GET https://images.opencollective.com/bairesdev/48bb773/logo/460.png — net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+        },
+        {
+          "severity": "warn",
+          "code": "third-party-image",
+          "page": "/guide",
+          "detail": "third-party image failed to render: https://images.opencollective.com/bairesdev/48bb773/logo/460.png"
+        },
+        {
+          "severity": "warn",
+          "code": "unlabeled-link",
+          "page": "/guide",
+          "detail": "1 link(s) have no visible or accessible name: a"
+        }
+      ]
+    },
+    {
+      "name": "vuejs",
+      "url": "https://vuejs.org/",
+      "kind": "docs-site",
+      "verdict": "PASS",
+      "exit": 0,
+      "pages": 2,
+      "controlsFound": 17,
+      "controlsClicked": 12,
+      "totals": {
+        "blocker": 0,
+        "error": 0,
+        "warn": 1
+      },
+      "durationMs": 43537,
+      "issues": [
+        {
+          "severity": "warn",
+          "code": "empty-link",
+          "page": "/",
+          "detail": "1 link(s) go nowhere (href=\"#\"/javascript:): Why Vue"
+        }
+      ]
+    },
+    {
+      "name": "react-dev",
+      "url": "https://react.dev/",
+      "kind": "docs-site",
+      "verdict": "PASS",
+      "exit": 0,
+      "pages": 2,
+      "controlsFound": 34,
+      "controlsClicked": 9,
+      "totals": {
+        "blocker": 0,
+        "error": 0,
+        "warn": 3
+      },
+      "durationMs": 67691,
+      "issues": [
+        {
+          "severity": "warn",
+          "code": "placeholder-text",
+          "page": "/",
+          "detail": "placeholder copy is visible to users: example.com"
+        },
+        {
+          "severity": "warn",
+          "code": "unlabeled-link",
+          "page": "/",
+          "detail": "48 link(s) have no visible or accessible name: a.outline-link.dark:outline-link, a.outline-link.dark:outline-link, a.outline-link.dark:outline-link, a.outline-link.dark:outline-link"
+        },
+        {
+          "severity": "warn",
+          "code": "unclickable",
+          "page": "/versions",
+          "detail": "control button \"Copy page\" could not be clicked (covered or disabled): page.click: Timeout 1500ms exceeded."
+        }
+      ]
+    }
+  ]
+}

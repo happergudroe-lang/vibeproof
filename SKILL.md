@@ -48,15 +48,16 @@ Do not use it to replace unit tests or to load-test. It is a smoke test that a r
 |---|---|
 | blocker | Uncaught exception on load (`pageerror`) or during any click (`pageerror-on-click`) |
 | error | `console.error` output, failed network requests, HTTP >= 400 responses |
-| error | Dead control: a button or `role=button` that does nothing when clicked (no navigation, no DOM change, no dialog, no request, no error within ~1.5s) |
+| error | Dead control: a button or `role=button` that does nothing when clicked (no navigation, scroll, DOM change, dialog, clipboard write, request, or error within ~1.5s) |
 | error | Unhandled promise rejection on load or after a click (`unhandled-rejection`) |
 | error | Visible text contains `undefined`, `NaN`, `[object Object]` |
 | error | Broken images, horizontal overflow on a 390px phone viewport |
 | warn | Placeholder text (`lorem ipsum`, `TODO`, `example.com`, `John Doe`, `Coming soon`) |
 | warn | Icon-only buttons or links with no accessible name, links that go nowhere (`href="#"`/`javascript:`) |
 | warn | Duplicate `id` attributes, desktop horizontal overflow, blank-looking pages |
+| warn | Third-party requests, HTTP ≥ 400 responses or images that fail off-origin (`third-party-request-failed`, `third-party-http-error`, `third-party-image`); same-origin failures stay errors |
 
-Controls whose label looks destructive or monetary (`delete`, `remove`, `logout`, `sign out`, `buy`, `pay`, `checkout`, `purchase`, `submit`) are **never clicked**; they are listed as skipped in the report.
+Controls whose label looks destructive or monetary (`delete`, `remove`, `logout`, `sign out`, `buy`, `pay`, `checkout`, `purchase`, `submit`) are **never clicked**; they are listed as skipped in the report. Submit buttons on forms that fail native validation are skipped too (`form invalid`), and in-flight requests cancelled by navigation (`net::ERR_ABORTED`) are not reported as failures. Scroll-to and copy buttons count as working effects.
 
 ## Rules
 

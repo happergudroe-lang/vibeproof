@@ -202,6 +202,62 @@ test('--ci emits GitHub Actions annotations and appends a job summary', (t) => {
   assert.match(ciMd, /\| `\/` \| warn \| `duplicate-id` \|/);
 });
 
+test('third-party asset failures are warnings and do not fail the gate', (t) => {
+  const out = tmpDir(t);
+  const { r, json } = runJson(['--dir', 'tests/fixtures/third-party-site', '--out', out]);
+  assert.equal(r.status, 0, r.stderr + JSON.stringify(json, null, 2));
+  assert.equal(json.verdict, 'PASS');
+  assert.equal(json.totals.error, 0);
+  assert.equal(json.totals.blocker, 0);
+  const codes = codesOf(json);
+  assert.ok(codes.has('third-party-request-failed'), `codes: ${[...codes].join(', ')}`);
+  assert.ok(codes.has('third-party-image'), `codes: ${[...codes].join(', ')}`);
+  assert.ok(!codes.has('request-failed'));
+  assert.ok(!codes.has('broken-image'));
+});
+
+test('scroll and clipboard effects count, and an invalid form submit is skipped instead of called dead', (t) => {
+  const out = tmpDir(t);
+  const { r, json } = runJson(['--dir', 'tests/fixtures/effect-site', '--out', out]);
+  assert.equal(r.status, 0, r.stderr + JSON.stringify(json, null, 2));
+  assert.ok(json, `stdout was not JSON:/n${r.stdout}/n${r.stderr}`);
+  assert.equal(json.verdict, 'PASS');
+  assert.equal(json.issues.length, 0);
+  assert.equal(json.controlsFound, 3);
+  assert.equal(json.controlsClicked, 2);
+  assert.equal(json.controlsSkipped, 1);
+  assert.deepEqual(json.pages[0].skippedControls, ['Subscribe (form invalid)']);
+});
+
+test('aborted in-flight requests from navigation are ignored', async (t) => {
+  const pending = [];
+  const server = http.createServer((req, res) => {
+    if (req.url === '/' || req.url === '/index.html') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><html><head><title>Abort demo</title></head><body><h1>Abort demo</h1><p>This page starts a fetch that never finishes before the next navigation.</p><a href="/second.html">Second page</a><script>fetch("/hang").catch(function () {});</script></body></html>');
+    } else if (req.url === '/second.html') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><html><head><title>Second page</title></head><body><h1>Second page</h1><p>The pending request from the first page is aborted by this navigation, which is normal.</p></body></html>');
+    } else if (req.url === '/hang') {
+      pending.push(res); // never respond — the browser cancels it on navigation
+    } else if (req.url === '/favicon.ico') {
+      res.writeHead(204); res.end();
+    } else {
+      res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not found');
+    }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { for (const res of pending) { try { res.destroy(); } catch { /* ignore */ } } server.close(); });
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const out = tmpDir(t);
+  const { r, json } = await runJsonAsync(['--url', url, '--out', out, '--max-pages', '2']);
+  assert.equal(r.status, 0, r.stderr + JSON.stringify(json, null, 2));
+  assert.ok(json, `stdout was not JSON:/n${r.stdout}/n${r.stderr}`);
+  assert.equal(json.verdict, 'PASS');
+  assert.equal(json.pagesChecked, 2);
+  assert.equal(json.issues.length, 0);
+});
+
 test('--storage-state loads a signed-in session; without it the same page fails', async (t) => {
   const siteRoot = path.join(ROOT, 'tests', 'fixtures', 'auth-site');
   const server = http.createServer((req, res) => {
