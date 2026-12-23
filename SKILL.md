@@ -17,7 +17,7 @@ Do not use it to replace unit tests or to load-test. It is a smoke test that a r
 
 ## Requirements
 
-- Node.js 18+.
+- Node.js 20+ (Playwright 1.66 requires Node 20+).
 - Playwright with Chromium available where the app lives:
   `npm i -D vibeproof-cli && npx playwright install chromium`
   (or `npx --yes vibeproof-cli --dir ./public` to run it without installing; if Playwright is installed elsewhere, set `NODE_PATH` to its `node_modules`.)

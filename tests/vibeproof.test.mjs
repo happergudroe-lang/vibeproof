@@ -55,7 +55,7 @@ const codesOf = (json) => new Set((json.issues || []).map((i) => i.code));
 
 test('--version prints the package version and the package is publishable as vibeproof-cli', () => {
   assert.equal(PKG.name, 'vibeproof-cli');
-  assert.equal(PKG.version, '1.1.0');
+  assert.match(PKG.version, /^\d+\.\d+\.\d+$/);
   const r = run(['--version']);
   assert.equal(r.status, 0);
   assert.equal(r.stdout.trim(), `vibeproof ${PKG.version}`);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 — 2026-12-23
+
+### Fixed
+- Require Node.js **20+** in `engines` (the package resolved Playwright 1.66, which requires Node 20+; the Node 18 CI job failed at `playwright install`). CI now runs Node 20 and 22, docs match.
+
 ## 1.1.0 — 2026-12-23
 
 ### Added
@@ -11,7 +16,7 @@
 - **`--version` / `-v`** and a `--no-html` switch.
 - New checks: `unhandled-rejection` (unhandled promise rejection on load or after a click, deduped against `pageerror`), `empty-link` (`href="#"`, empty or `javascript:`), `duplicate-id`.
 - Adaptive click settle: the dead-control check now polls until an effect appears, up to 1.5 s, instead of a fixed ~0.8 s wait, so slow async controls are not falsely flagged and fast pages respond sooner.
-- `node:test` suite (9 tests) with fixtures for a clean site, warning-only site, unhandled rejection and saved session, plus a GitHub Actions CI workflow (Node 18/20/22).
+- `node:test` suite (9 tests) with fixtures for a clean site, warning-only site, unhandled rejection and saved session, plus a GitHub Actions CI workflow (Node 20/22).
 - Published on npm as **`vibeproof-cli`** (`npx vibeproof-cli --dir ./public`); the bare `vibeproof` name was already taken by an unrelated package.
 
 ### Changed

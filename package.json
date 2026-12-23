@@ -1,6 +1,6 @@
 {
   "name": "vibeproof-cli",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Prove your vibecoded web app actually works before shipping it. An agent skill + zero-config browser smoke-test engine with PASS/FAIL receipts.",
   "type": "module",
   "bin": {
@@ -40,7 +40,7 @@
   ],
   "license": "MIT",
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "dependencies": {
     "playwright": "^1.49.0"

@@ -51,7 +51,7 @@ Controls whose label looks destructive or monetary (`delete`, `remove`, `logout`
 
 ## Quick start
 
-Requires Node.js 18+.
+Requires Node.js 20+ (Playwright 1.66 requires Node 20+).
 
 **Run it without installing anything global:**
 
