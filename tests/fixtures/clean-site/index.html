@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Field Notes — Home</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="index.html">Field Notes</a>
+    <nav aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="about.html">About</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Short notes from the workshop</h1>
+      <p class="lede">A small journal about building calm software, written one entry at a time.</p>
+      <div class="row">
+        <button id="add-note" type="button" class="primary">Add a note</button>
+        <span id="count" class="count" aria-live="polite">0 notes</span>
+      </div>
+      <ul id="notes" class="notes" aria-label="Notes"></ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Field Notes · <a href="about.html">How this site is built</a></p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

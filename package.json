@@ -1,7 +1,7 @@
 {
-  "name": "vibeproof",
-  "version": "1.0.0",
-  "description": "Prove your vibecoded web app actually works before shipping it. An agent skill + browser smoke-test engine.",
+  "name": "vibeproof-cli",
+  "version": "1.1.0",
+  "description": "Prove your vibecoded web app actually works before shipping it. An agent skill + zero-config browser smoke-test engine with PASS/FAIL receipts.",
   "type": "module",
   "bin": {
     "vibeproof": "scripts/vibeproof.mjs"
@@ -10,9 +10,22 @@
     "SKILL.md",
     "scripts/",
     "examples/",
+    "assets/",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
+  "scripts": {
+    "test": "node --test tests/vibeproof.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/happergudroe-lang/vibeproof.git"
+  },
+  "homepage": "https://github.com/happergudroe-lang/vibeproof#readme",
+  "bugs": {
+    "url": "https://github.com/happergudroe-lang/vibeproof/issues"
+  },
   "keywords": [
     "vibe-coding",
     "agent-skills",
@@ -21,7 +34,9 @@
     "playwright",
     "smoke-test",
     "e2e",
-    "qa"
+    "qa",
+    "browser-testing",
+    "ai-agents"
   ],
   "license": "MIT",
   "engines": {

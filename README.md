@@ -4,20 +4,28 @@
 
 An agent skill + a zero-config browser smoke test. Your coding agent says "done" — vibeproof opens the running app in a real Chromium browser, clicks every control, reads the console, watches the network, measures the phone layout, and hands back a **PASS/FAIL receipt** your agent has to fix until it's green.
 
+![vibeproof HTML receipt — FAIL with 1 blocker, 9 errors and 3 warnings](assets/report-preview.png)
+
 ```
-FAIL  1 blocker · 9 errors · 2 warnings · 2 pages · 4/4 controls clicked
-  BLOCKER pageerror-on-click  /  TypeError: Cannot read properties of undefined (reading 'track')
-  ERROR   dead-control        /  button "Start free trial" did nothing when clicked
-  ERROR   bad-text            /  visible text contains "undefined"
-  ERROR   overflow-mobile     /  page is 820px wide on a 390px viewport; widest: div.marquee
+FAIL  1 blocker · 9 errors · 3 warnings · 2 pages · 4/4 controls clicked
+  ERROR   console-error        /  Auth0 client id missing - falling back to anonymous mode (app.js:2)
+  ERROR   http-error           /  HTTP 404 for /assets/hero.png
+  ERROR   bad-text             /  visible text contains "undefined"
+  warn    placeholder-text     /  placeholder copy is visible to users: lorem ipsum, example.com, John/Jane Doe, Coming soon
+  ERROR   broken-image         /  image failed to render: assets/hero.png
+  warn    unlabeled-control    /  1 button(s) have no visible or accessible name: button.icon-btn
+  warn    empty-link           /  1 link(s) go nowhere (href="#"/javascript:): Privacy
+  ERROR   overflow-mobile      /  page is 820px wide on a 390px viewport; widest: div.marquee (right:820px)
+  ERROR   dead-control         /  button "Start free trial" did nothing when clicked (no navigation, DOM change, dialog, request or error after ~1.5s)
+  BLOCKER pageerror-on-click   /  TypeError: Cannot read properties of undefined (reading 'track')
   ...
 ```
 
-That is the real output on the bundled `examples/broken-demo`.
+That is the real output on the bundled `examples/broken-demo`. The same run also writes a self-contained `report.html` (screenshots embedded) and a machine-readable `report.json`.
 
 ## Why
 
-Vibecoded apps rarely fail at build time. They fail at the click: a button wired to nothing, a plan name that renders `undefined` because the array has two items, a hero that pushes the page 400px sideways on a phone, a `console.error` nobody read. You don't need a QA department for that — you need someone to actually click everything and tell the truth.
+Vibecoded apps rarely fail at build time. They fail at the click: a button wired to nothing, a plan name that renders `undefined` because the array has two items, a hero that pushes the page 400px sideways on a phone, an unhandled promise rejection nobody logged, a `console.error` nobody read. You don't need a QA department for that — you need someone to actually click everything and tell the truth.
 
 vibeproof is that someone, for your agent.
 
@@ -25,15 +33,18 @@ vibeproof is that someone, for your agent.
 
 | Severity | Check |
 |---|---|
-| **blocker** | Uncaught exception while loading a page or while clicking a control |
-| error | `console.error` output |
-| error | Failed network requests and HTTP ≥ 400 responses |
-| error | **Dead control** — a visible button / `[role=button]` that does nothing when clicked (no navigation, DOM change, dialog, request or error) |
-| error | Visible text contains `undefined`, `NaN` or `[object Object]` |
-| error | Broken images |
-| error | Horizontal overflow on a 390px phone viewport (names the widest offending element) |
+| **blocker** | Uncaught exception while loading a page or while clicking a control (`pageerror`, `pageerror-on-click`) |
+| error | `console.error` output (`console-error`, `console-error-on-click`) |
+| error | Failed network requests and HTTP ≥ 400 responses (`request-failed`, `http-error`) |
+| error | **Dead control** — a visible button / `[role=button]` that does nothing when clicked (no navigation, DOM change, dialog, request or error within ~1.5s) |
+| error | **Unhandled promise rejection** — a rejected promise with no handler, on load or after a click (`unhandled-rejection`) |
+| error | Visible text contains `undefined`, `NaN` or `[object Object]` (`bad-text`) |
+| error | Broken images (`broken-image`) |
+| error | Horizontal overflow on a 390px phone viewport, naming the widest offender (`overflow-mobile`) |
 | warn | Placeholder copy shown to users: `lorem ipsum`, `TODO`, `example.com`, `John Doe`, `Coming soon` |
-| warn | Icon-only controls and links with no accessible name |
+| warn | Icon-only controls and links with no accessible name (`unlabeled-control`, `unlabeled-link`) |
+| warn | Links that go nowhere: `href="#"`, empty or `javascript:` (`empty-link`) |
+| warn | Duplicate `id` attributes (`duplicate-id`) |
 | warn | Desktop horizontal overflow, blank-looking pages, missing favicon |
 
 Controls whose label looks destructive or monetary (`delete`, `remove`, `logout`, `buy`, `pay`, `checkout`, `purchase`, `submit`, …) are **never clicked** — they're counted as skipped in the report. External links aren't fetched. Everything runs on your machine; there is no telemetry and screenshots stay in `.vibeproof/`.
@@ -42,49 +53,38 @@ Controls whose label looks destructive or monetary (`delete`, `remove`, `logout`
 
 Requires Node.js 18+.
 
-**1. Install once** in the project you want to test:
+**Run it without installing anything global:**
 
 ```bash
-npm i -D playwright
+npx vibeproof-cli --dir ./public                 # a plain static folder (served by vibeproof)
+npx vibeproof-cli --url http://localhost:3000    # or your running dev server
+```
+
+**Or install once in the project you want to test:**
+
+```bash
+npm i -D vibeproof-cli
 npx playwright install chromium
 ```
 
-**2. Give the skill to your agent.** Copy this folder into your agent's skills directory, for example:
+**Give the skill to your agent.** Copy this folder (from the repo or `node_modules/vibeproof-cli`) into your agent's skills directory, for example:
 
 - Claude Code: `.claude/skills/vibeproof/`
 - Codex: `~/.codex/skills/vibeproof/`
 - Anything else: keep it in the repo and say *"Read vibeproof/SKILL.md and follow it."*
 
-**3. Start your app** (e.g. on `http://localhost:3000`) and ask your agent:
+**Start your app** (e.g. on `http://localhost:3000`) and ask your agent:
 
 > Prove the app works before we ship.
 
 The agent runs the proof, fixes every blocker and error, re-runs until PASS, and reports what was broken.
 
-### Or run it yourself
-
-```bash
-# your running dev server
-node scripts/vibeproof.mjs --url http://localhost:3000
-
-# a plain static folder (vibeproof serves it itself)
-node scripts/vibeproof.mjs --dir examples/broken-demo
-```
-
 ### See it work on the bundled demo
 
 `examples/broken-demo` is a two-page fake SaaS landing page with ten deliberately planted bugs. Run it and watch vibeproof find them:
 
-```
-FAIL  1 blockers · 9 errors · 2 warnings · 2 page(s) · 4/4 controls clicked
-  ERROR   console-error     /  Auth0 client id missing - falling back to anonymous mode (app.js:2)
-  ERROR   http-error        /  HTTP 404 for /assets/hero.png
-  ERROR   bad-text          /  visible text contains "undefined"
-  ERROR   broken-image     /  image failed to render: assets/hero.png
-  ERROR   overflow-mobile   /  page is 820px wide on a 390px viewport; widest: div.marquee (right:820px)
-  ERROR   dead-control      /  button "Start free trial" did nothing when clicked
-  BLOCKER pageerror-on-click / TypeError: Cannot read properties of undefined (reading 'track')
-  ...
+```bash
+node scripts/vibeproof.mjs --dir examples/broken-demo
 ```
 
 Every bug in `app.js` and `styles.css` is marked `BUG (on purpose)` with a comment. Fix them, re-run, and watch it turn PASS — a five-minute exercise that doubles as a tutorial for the skill.
@@ -93,56 +93,99 @@ Every bug in `app.js` and `styles.css` is marked `BUG (on purpose)` with a comme
 
 ```
 .vibeproof/
+├─ report.html    # single-file visual receipt: verdict, tables, issues, embedded screenshots
 ├─ report.md      # verdict, per-page table, checkbox list of issues, what to do next
-├─ report.json    # the same data, machine-readable
+├─ report.json    # the same data, machine-readable (for agents, CI, baselines)
 └─ screens/
    ├─ home-desktop.png   home-mobile.png
    ├─ pricing-desktop.png pricing-mobile.png
    └─ …
 ```
 
-`report.md` is written for agents as much as humans: every issue carries a stable code (`dead-control`, `overflow-mobile`, `bad-text`, …), the page, and the evidence; the checklist at the bottom tells the agent exactly how to close the loop.
+`report.md` is written for agents as much as humans: every issue carries a stable code (`dead-control`, `overflow-mobile`, `bad-text`, …), the page, and the evidence; the checklist at the bottom tells the agent exactly how to close the loop. `report.html` is the version you can send to a person — open it from disk, no network needed.
+
+## Fix loop tools
+
+**Compare with the last run** — see what got fixed, what is new, and what is still broken:
+
+```bash
+node scripts/vibeproof.mjs --dir ./public --baseline .vibeproof/report.json
+```
+
+The summary, `report.md` and `report.html` gain a *Compared to baseline* section (fixed / new / still present). Issue matching ignores the random local port, so two runs of the same app compare cleanly.
+
+**Test logged-in pages** — pass a Playwright storage state (cookies + localStorage):
+
+```bash
+node scripts/vibeproof.mjs --url http://localhost:3000 --storage-state auth.json
+# create auth.json with Playwright's storageState({ path: 'auth.json' }) or `npx playwright codegen --save-storage=auth.json`
+```
+
+**Fail on warnings** for strict gates:
+
+```bash
+node scripts/vibeproof.mjs --dir ./public --fail-on warn
+```
 
 ## CLI
 
 ```
 node scripts/vibeproof.mjs --url http://localhost:3000
 
-  --url <url>        running app to test
-  --dir <folder>     serve a static folder instead of --url
-  --routes <a,b>     extra paths to visit (same-origin <a href> links are crawled anyway)
-  --max-pages <n>    page cap (default 12)
-  --clicks <n>       max controls clicked per page (default 15)
-  --out <folder>     report folder (default .vibeproof)
-  --headed           show the browser window
-  --json             print the machine-readable result
+  --url <url>            running app to test
+  --dir <folder>         serve a static folder instead of --url
+  --routes <a,b>         extra paths to visit (same-origin <a href> links are crawled anyway)
+  --max-pages <n>        page cap (default 12)
+  --clicks <n>           max controls clicked per page (default 15)
+  --out <folder>         receipt folder (default .vibeproof)
+  --baseline <json>      previous report.json — mark issues fixed / new / still failing
+  --storage-state <file> Playwright storageState JSON for logged-in pages
+  --fail-on <level>      "error" (default) fails on blocker + error; "warn" also fails on warnings
+  --ci                   emit GitHub Actions annotations + job summary
+  --no-html              skip report.html
+  --headed               show the browser window
+  --json                 print the machine-readable result to stdout
+  --version, -v          print the version
+  --help, -h             this text
 ```
 
 Exit codes: `0` PASS · `1` FAIL · `2` couldn't run (bad args, missing Playwright, browser missing). That makes it usable as a pre-push or CI gate.
 
+### Use it in CI
+
+```yaml
+- name: vibeproof
+  run: npx --yes vibeproof-cli --url http://localhost:3000 --ci --baseline .vibeproof/report.json
+```
+
+`--ci` prints GitHub Actions `::error` / `::warning` annotations (one per issue) and appends a compact summary table to `$GITHUB_STEP_SUMMARY`. The job fails on blockers and errors (or warnings too with `--fail-on warn`). Baseline comparison still works if you commit or cache the previous `report.json`.
+
 ## How it works
 
 1. Opens the start page and every same-origin link it can find (same-origin only, capped by `--max-pages`), plus anything in `--routes`.
-2. On each page: records uncaught exceptions, `console.error`, failed requests and HTTP errors; checks visible text for `undefined`/`NaN`/`[object Object]` and placeholder copy; checks for broken images and controls without accessible names; screenshots at 1366px.
+2. On each page: records uncaught exceptions, unhandled promise rejections, `console.error`, failed requests and HTTP errors; checks visible text for `undefined`/`NaN`/`[object Object]` and placeholder copy; checks for broken images, controls/links without accessible names, empty links and duplicate ids; screenshots at 1366px.
 3. Switches to a 390×844 phone viewport, measures horizontal overflow and names the widest offender, screenshots again.
-4. Reloads and clicks each non-destructive control one at a time (fresh page each time, so one click can't poison the next), watching for navigation, DOM mutations, dialogs, network requests and new errors. A control that produces none of those is reported as a **dead control**.
-5. Rebuilds `report.md` / `report.json`, prints the verdict, exits `0` or `1`.
+4. Reloads and clicks each non-destructive control one at a time (fresh page each time, so one click can't poison the next), watching for navigation, DOM mutations, dialogs, network requests and new errors. A control that produces none of those within ~1.5s is reported as a **dead control**. The wait is adaptive: it returns as soon as an effect appears, so fast pages stay fast while slow async buttons aren't wrongly flagged.
+5. Writes `report.md`, `report.json` and `report.html`, prints the verdict, exits `0` or `1`.
 
 ## Limits (read these)
 
 - It is a smoke test, not a replacement for unit or end-to-end tests. It proves the app is clickable and honest on load; it does not know your business rules.
-- Logged-in areas are not tested unless the page is reachable without auth. Add auth support yourself if you need it.
+- Logged-in areas are only tested when you pass `--storage-state` (or the page is reachable without auth).
 - Destructive/monetary controls are skipped by label; a mislabeled destructive button would still be clicked. Review the "skipped" count in the report.
-- Flows that need more than ~0.8s after a click to show any effect can be reported as dead controls. Slow async buttons are the one place to double-check by hand.
+- A control that needs more than ~1.5s to show any effect can still be reported as a dead control. Slow async buttons are the one place to double-check by hand.
 - No external link checking, no visual-diffing, no accessibility audit beyond missing names.
 
 ## Files
 
 ```
-SKILL.md                  # the agent skill: when to use it, workflow, fix loop, rules
-scripts/vibeproof.mjs     # the browser engine (one file, Playwright as the only dependency)
-examples/broken-demo/     # two-page demo with planted bugs, for testing and learning
-LICENSE                   # MIT
+SKILL.md                    # the agent skill: when to use it, workflow, fix loop, rules
+scripts/vibeproof.mjs       # the browser engine (one file, Playwright as the only dependency)
+examples/broken-demo/       # two-page demo with planted bugs, for testing and learning
+tests/                      # node:test suite + clean, warn-only, rejection and auth fixtures
+assets/report-preview.png   # what report.html looks like
+CHANGELOG.md
+LICENSE                     # MIT
 ```
 
 ## License
